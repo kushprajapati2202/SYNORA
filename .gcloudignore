@@ -1,0 +1,19 @@
+# Files never uploaded to Cloud Build (gcloud builds submit). Keep in sync with .dockerignore.
+.gcloudignore
+.gitignore
+**/node_modules
+**/.next
+**/dist
+**/coverage
+.git
+.env
+.env.*
+!.env.example
+data
+**/.blackboard
+**/*.log
+**/*.tsbuildinfo
+docs
+assets
+tests
+infra/gcp/config.env

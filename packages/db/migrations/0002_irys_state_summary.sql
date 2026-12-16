@@ -1,0 +1,1 @@
+ALTER TABLE "irys_workspaces" ADD COLUMN "state_summary" jsonb;

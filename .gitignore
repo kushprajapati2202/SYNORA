@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.next/
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+/data/
+.blackboard/
+*.tsbuildinfo
+next-env.d.ts
+
+# GCP deployment settings (project-specific)
+infra/gcp/config.env

@@ -1,0 +1,19 @@
+{
+  "name": "@devmemory/worker",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@devmemory/shared": "*",
+    "@devmemory/db": "*",
+    "@devmemory/core": "*",
+    "@devmemory/irys-adapter": "*",
+    "drizzle-orm": "^0.45.0",
+    "postgres": "^3.4.5"
+  }
+}

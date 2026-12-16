@@ -1,0 +1,16 @@
+{
+  "name": "@devmemory/irys-adapter",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "zod": "^4.1.0",
+    "@iqidis/blackboard-mcp": "0.2.4"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "devmemory",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DevMemory — the shared, permission-aware intelligence layer for AI-powered software teams.",
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "engines": { "node": ">=20.10" },
+  "scripts": {
+    "db:up": "docker compose up -d postgres",
+    "db:migrate": "tsx packages/db/src/migrate.ts",
+    "db:generate": "drizzle-kit generate --config packages/db/drizzle.config.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "dev:api": "tsx watch apps/api/src/index.ts",
+    "dev:worker": "tsx watch apps/worker/src/index.ts",
+    "dev:web": "npm run dev -w @devmemory/web",
+    "start:api": "tsx apps/api/src/index.ts",
+    "start:worker": "tsx apps/worker/src/index.ts",
+    "typecheck": "tsc -b tsconfig.json",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "simulate:push": "tsx scripts/simulate-push.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "drizzle-kit": "^0.31.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.0"
+  }
+}
