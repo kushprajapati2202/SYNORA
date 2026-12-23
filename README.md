@@ -2,6 +2,8 @@
 
 **Shared, permission-aware project memory for developers and their AI coding agents.**
 
+![A push renames a field; DevMemory marks the memory that cited it stale, queues it for review, and agents connect with one sign-in](docs/images/demo.gif)
+
 Every Claude Code, Codex or other MCP session starts with no knowledge of decisions, API contracts or work that other developers and agents already did. DevMemory holds that knowledge in one shared store:
 
 - **Agents read and write it over MCP.** They ask for a project context package before they work, and they record what they decided or built.
@@ -10,6 +12,17 @@ Every Claude Code, Codex or other MCP session starts with no knowledge of decisi
 - **Each change is anchored in Irys.** Every knowledge version is written to the Irys Stateful Swarms Blackboard MCP (`@iqidis/blackboard-mcp`) as shared agent state.
 
 Product scope and requirements are in [docs/product-requirements.md](docs/product-requirements.md). How the system is put together is in [docs/architecture.md](docs/architecture.md).
+
+## Screenshots
+
+All screenshots use the demo workspace from `npm run db:seed`.
+
+| | |
+|---|---|
+| ![Change event: a commit renames `status` to `paymentStatus`; the contract and implementation that cited it are marked stale](docs/images/04-change-impact.png) **Change impact.** A push renames `status` to `paymentStatus`. The API contract and implementation that used the old name become stale, and the frontend code that still uses it is listed. | ![Review queue](docs/images/05-review-queue.png) **Impact review.** A project lead confirms each impact or marks it as no impact. |
+| ![Memory explorer](docs/images/03-memory.png) **Memory explorer.** Decisions, contracts and implementations, each with its trust state and source. | ![Connect an agent in one step](docs/images/06-agents-connect.png) **Agents.** One command connects Claude Code, Codex or any MCP client. |
+| ![OAuth consent page](docs/images/07-oauth-consent.png) **Sign-in.** The developer picks the organisation and projects. The agent never gets more access than the developer has. | ![GitLab repository on a restricted project](docs/images/08-repositories-gitlab.png) **GitHub and GitLab.** Each repository has its own encrypted credentials and webhook secret. |
+| ![Project overview](docs/images/02-project-overview.png) **Project overview.** | ![Irys sync](docs/images/09-irys-sync.png) **Irys sync.** Each knowledge version is written to the Stateful Swarms Blackboard. |
 
 ## Quick start
 
@@ -184,3 +197,7 @@ See [.env.example](.env.example). The settings that matter most:
 ## Status
 
 This is an MVP vertical slice for Irys Hackathon Challenge 02. What still needs work is listed in [docs/architecture.md § Known gaps](docs/architecture.md#known-gaps).
+
+## License
+
+[MIT](LICENSE)

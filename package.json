@@ -1,6 +1,7 @@
 {
   "name": "devmemory",
   "private": true,
+  "license": "MIT",
   "version": "0.1.0",
   "description": "DevMemory — the shared, permission-aware intelligence layer for AI-powered software teams.",
   "type": "module",
