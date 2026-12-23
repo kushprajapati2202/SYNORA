@@ -42,12 +42,81 @@ Fresh Claude Code sessions (Sonnet 5.5) each did 7 continuation tasks, 3 trials 
 |---|---|
 | Context coverage of required facts, held-out (12 queries) | 75.0%; full-text search at the same result count: 66.7% |
 | Context precision, held-out | 28.3%; full-text search: 25.5% |
-| Stale-detection precision / recall (14 commit scenarios, 98 labelled pairs) | 77.8% / 77.8% (not changed in this round) |
-| False-alarm rate on records a change did not affect | 16.0% |
+| The same held-out queries inside 2,000 unrelated records | coverage 76.4%, precision 22.9% (full-text search: 33.3%, 14.4%); context p50 168 ms |
+| Stale-detection precision / recall, **held-out** (20 commits, 200 labelled pairs) | 100% / 75.0% (before round 3: 92.9% / 65.0%) |
+| Stale-detection precision / recall, development set (14 commits, 98 pairs) | 100% / 100% (before round 3: 77.8% / 77.8%; fixed against this set, so optimistic) |
+| False-alarm rate on records a change did not affect, held-out / development | 3.0% / 2.5% (before: 6.0% / 16.0%) |
+| Silent stale rate, held-out: invalidated records served with no mark and no flag | 20.0% (before: 35.0%; a notes file that nobody edits: 100%) |
 | Tenant isolation (21 cross-tenant, cross-project and bad-credential attempts) | 21/21 denied |
 | Capture reliability (200 concurrent MCP writes + 40 webhooks) | 100%; retries and redeliveries deduplicated |
 | Irys sync after an outage of 20 writes, against the real Blackboard MCP process | 30/30 in sync after reconcile; 30 entries and 0 duplicates when read back from the Blackboard itself; all retrievable during the outage |
 | MCP latency, `get_project_context` | p50 23 ms, p95 28 ms (loopback) |
+
+## Round 3: stale detection, a held-out stale set, and scale
+
+Raw data: [system-2026-12-23.json](../tests/evaluation/results/system-2026-12-23.json) (after) and [system-2026-12-23-before-fix.json](../tests/evaluation/results/system-2026-12-23-before-fix.json) (the round 2 detector on the same scenarios).
+
+### A held-out stale set
+
+The first stale benchmark had 14 scenarios, and the fixes below were made by reading its errors. To keep that from hiding overfitting, a separate agent session wrote [stale-heldout.ts](../tests/evaluation/scenarios/stale-heldout.ts) first: a billing API in a different domain, 10 records and 20 commits, labelled before any run. It was told not to open the detector's code, the results or this page. **Quote the held-out numbers.**
+
+| Detector | Stale precision | Stale recall | Attention recall | False alarms | Silent stale rate |
+|---|---|---|---|---|---|
+| Round 2, held-out | 92.9% | 65.0% | 52.9% | 6.0% | 35.0% |
+| **Round 3, held-out** | **100%** | **75.0%** | **70.6%** | **3.0%** | **20.0%** |
+| Round 2, development | 77.8% | 77.8% | 52.9% | 16.0% | 22.2% |
+| Round 3, development | 100% | 100% | 100% | 2.5% | 0% |
+
+The development set went to 100% because the fixes were written against it. The held-out gain is the real one.
+
+### What changed in the deterministic detector
+
+Each fix addresses a class of error, not one scenario (details in [architecture.md](architecture.md#change-analysis)):
+
+1. **Local variables are not fields.** `const payment = …` no longer counts as a removed field, which had marked a decision stale.
+2. **Request inputs.** `req.body.amount` and `const { a } = req.body` are now read. A rename there was invisible before.
+3. **Schema changes.** Migrations that rename or drop a column, and column definitions edited in a `.sql` file, are read.
+4. **Moved files** send records to review with the new path instead of verifying them.
+5. **Decisions** are sent to review, never marked stale by a matching word.
+6. **Scope.** Signals are matched only against records citing the file they came from, and dependents must share a module and a layer with the change. This removed most false alarms from common names such as `status`.
+7. **Unlisted new fields** on a contract's endpoint, and **linked records** (`relates_to`) of a record that went stale, are sent to review.
+
+### What regex still misses (held-out)
+
+These need the meaning of the change, which is what the optional semantic stage is for:
+
+- method changed (PATCH → PUT);
+- status code changed (422 → 400);
+- a vendor swapped inside a file that kept its name (Stripe → Paddle);
+- a type rename that consumers in other files will break on.
+
+Some new review flags are false alarms. The `relates_to` rule flags a UI component when a contract it is linked to goes stale for a reason that does not reach the UI.
+
+### Scale: 2,000 unrelated records
+
+[scale-noise.ts](../tests/evaluation/scenarios/scale-noise.ts) adds 2,000 seeded records around the held-out retrieval set. They come from 40 other modules and reuse the tasks' words ("status", "events", "webhook", "retry", "timezone"). About 1.5% are project-wide rules and 1.5% are high-priority open work, and all are newer than the real records.
+
+| Version | Coverage | Precision | Facts per package | Context p50 |
+|---|---|---|---|---|
+| 21 records (held-out set alone) | 75.0% | 28.3% | 7.6 | ~25 ms |
+| 2,021 records, round 2 ranking | 63.9% | 11.8% | 15.1 | 85 ms |
+| **2,021 records, round 3 ranking** | **76.4%** | **22.9%** | **10.1** | **168 ms** |
+
+The test found a real flaw. Project-wide rules (up to 12) and urgent open work (up to 3) were always included newest first. In a large project, the newest unrelated rules pushed out the ones a task needed. Now, when there are more than 12 rules, only those that share words with the task (or are pinned) are included, at most 8. Urgent items that share words with the task go first. Projects with 12 or fewer rules behave exactly as before, and the 21-record and development results did not change.
+
+Limits of this test: the noise is synthetic, and latency rose. Precision at scale (22.9%) is still below the small project (28.3%).
+
+### Optional language-model stages: built, not yet measured
+
+- **Semantic review** (`DEVMEMORY_SEMANTIC_REVIEW=advisory|assertive`).
+- **Context re-ranking** (`DEVMEMORY_CONTEXT_RERANK=on`).
+
+Both are off by default and covered by tests with a scripted model. Measuring them needs real model calls:
+
+- `npm run bench:semantic` now runs both stale sets and scores the product's advisory and assertive policies.
+- `BENCH_RERANK=<model> npm run bench:system` measures retrieval with the re-ranker.
+
+They have not been run yet, so no numbers are claimed for them.
 
 ## How the result changed: measure, fix, re-measure
 
@@ -234,21 +303,21 @@ The latency figures are loopback, with PostgreSQL in local Docker.
 
 ## What to improve next
 
-1. Stale detection:
-   - track request fields, SQL column renames and file renames;
-   - ignore local variable names;
-   - scope common identifiers to the changed module.
-   Measure on new scenarios, not the 14 above.
-2. Recover the held-out retrieval coverage lost in v2 (80.6% → 75.0%) without losing its precision.
-3. Run a second held-out scenario with more knowledge than fits in one notes file, and run a second model.
+1. ~~Stale detection: request fields, SQL column renames, file renames, local variables, module scoping.~~ Done in round 3, measured on a new held-out set.
+2. Measure the semantic stage (advisory and assertive) and the context re-ranker on both sets (`npm run bench:semantic`, `BENCH_RERANK=… npm run bench:system`). They cost real usage.
+3. Write a second held-out stale set before tuning the detector again: the round 3 held-out set has now been looked at once.
+4. Embeddings for retrieval (needs an embedding provider and pgvector).
+5. Recover the held-out retrieval coverage lost in v2 (80.6% → 75.0%) without losing its precision.
+6. Run a second held-out agent scenario with more knowledge than fits in one notes file, and run a second model.
 
 ## Re-running
 
 ```bash
 npm run db:up && npm run db:migrate
-npm run bench:system                                             # ~1 minute, free
+npm run bench:system                                             # ~5 minutes with the 2,000-record scale test (BENCH_SCALE_NOISE), free
 npm run bench:agent -- --scenario heldout --trials 3             # ~15 minutes, uses Claude Code (about $5.50)
 npm run bench:agent -- --scenario shop --trials 3                # ~10 minutes (about $4.50)
-npm run bench:semantic -- --reviewer claude --trials 3          # ~2 minutes (about $0.35); --reviewer irys once configured
+npm run bench:semantic -- --reviewer claude --trials 3          # both stale sets; uses Claude Code; --set dev|heldout; --reviewer irys once configured
+BENCH_RERANK=sonnet npm run bench:system -- --label rerank       # retrieval with the language-model re-ranker; uses Claude Code
 npm run bench:agent -- --rescore tests/evaluation/results/agent-<run>/results.json
 ```

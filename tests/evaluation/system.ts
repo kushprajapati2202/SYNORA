@@ -18,16 +18,31 @@ import { execFileSync } from "node:child_process";
 import { createRepoProject, createWorld, mcpClient, agentToken, percentile, pushChange, type World } from "./world.js";
 import { sendWebhook, TestUser } from "../support/harness.js";
 import { HELDOUT_MEMORY, HELDOUT_QUERIES } from "./scenarios/heldout-retrieval.js";
-import { BASE_FILES, RECORD_NAMES, STALE_RECORDS, STALE_SCENARIOS, type R } from "./scenarios/stale.js";
+import { scaleNoise } from "./scenarios/scale-noise.js";
+import { createKnowledge, llmReranker } from "@devmemory/core";
+import { claudeCliCompleter } from "./claude-cli.js";
+import { BASE_FILES, RECORD_NAMES, STALE_RECORDS, STALE_SCENARIOS } from "./scenarios/stale.js";
+import { HELDOUT_BASE_FILES, HELDOUT_RECORD_NAMES, HELDOUT_RECORDS, HELDOUT_SCENARIOS } from "./scenarios/stale-heldout.js";
+
+/** A labelled stale-detection set: a repository, the records written against it, and commits with labels. */
+interface StaleSet {
+  name: string;
+  files: Record<string, string>;
+  records: Array<{ key: string; tool: string; args: Record<string, unknown>; related?: string[] }>;
+  names: Record<string, string>;
+  scenarios: Array<{ id: string; description: string; change: { write?: Record<string, string>; remove?: string[]; move?: Array<[string, string]> }; invalidated: string[]; review: string[] }>;
+}
+const STALE_DEV: StaleSet = { name: "dev", files: BASE_FILES, records: STALE_RECORDS, names: RECORD_NAMES, scenarios: STALE_SCENARIOS };
+const STALE_HELDOUT: StaleSet = { name: "heldout", files: HELDOUT_BASE_FILES, records: HELDOUT_RECORDS, names: HELDOUT_RECORD_NAMES, scenarios: HELDOUT_SCENARIOS };
 
 const RESULTS = join(import.meta.dirname, "results");
 
 // ── 1. Stale detection ───────────────────────────────────────────────
 
-async function seedScenarioRecords(w: World, projectId: string, token: string) {
+async function seedScenarioRecords(w: World, set: StaleSet, projectId: string, token: string) {
   const m = await mcpClient(w.baseUrl, token, `stale-${projectId.slice(0, 8)}`);
-  const ids = {} as Record<R, string>;
-  for (const r of STALE_RECORDS) {
+  const ids = {} as Record<string, string>;
+  for (const r of set.records) {
     const args = { project_id: projectId, ...r.args, ...(r.related ? { related_ids: r.related.map((k) => ids[k]) } : {}) };
     ids[r.key] = (await m.call(r.tool, args)).recorded.id;
   }
@@ -35,20 +50,21 @@ async function seedScenarioRecords(w: World, projectId: string, token: string) {
   return ids;
 }
 
-async function staleBenchmark(w: World) {
-  const rows: Array<{ scenario: string; description: string; record: R; truth: "invalidated" | "review" | "unaffected"; markedStale: boolean; flagged: boolean; reason: string | null }> = [];
-  for (const s of STALE_SCENARIOS) {
-    const p = await createRepoProject(w, `Stale ${s.id}`, BASE_FILES);
-    const { token } = await agentToken(w, [p.projectId], `stale-${s.id}`);
-    const ids = await seedScenarioRecords(w, p.projectId, token);
+async function staleBenchmark(w: World, set: StaleSet) {
+  const rows: Array<{ scenario: string; description: string; record: string; name: string; truth: "invalidated" | "review" | "unaffected"; markedStale: boolean; flagged: boolean; reason: string | null }> = [];
+  for (const s of set.scenarios) {
+    const p = await createRepoProject(w, `Stale ${set.name} ${s.id}`, set.files);
+    const { token } = await agentToken(w, [p.projectId], `stale-${set.name}-${s.id}`);
+    const ids = await seedScenarioRecords(w, set, p.projectId, token);
     const { changeEventId } = await pushChange(w, p, s.description, s.change);
     const detail = await w.owner.ok("GET", `/api/orgs/${w.orgId}/projects/${p.projectId}/changes/${changeEventId}`);
-    for (const r of Object.keys(ids) as R[]) {
+    for (const r of Object.keys(ids)) {
       const impacts = detail.impacts.filter((i: any) => i.knowledge.id === ids[r] && i.impact.kind !== "verification");
       rows.push({
         scenario: s.id,
         description: s.description,
         record: r,
+        name: set.names[r] ?? r,
         truth: s.invalidated.includes(r) ? "invalidated" : s.review.includes(r) ? "review" : "unaffected",
         markedStale: impacts.some((i: any) => i.impact.impactStatus === "possible_impact"),
         flagged: impacts.length > 0,
@@ -66,13 +82,18 @@ async function staleBenchmark(w: World) {
   const unaffected = count((r) => r.truth === "unaffected");
   const flaggedUnaffected = count((r) => r.flagged && r.truth === "unaffected");
   return {
-    scenarios: STALE_SCENARIOS.length,
+    scenarios: set.scenarios.length,
+    records: set.records.length,
     labelled_pairs: rows.length,
     stale_precision: ratio(tpStale, stale),
     stale_recall: ratio(tpStale, invalidated),
     attention_precision: ratio(flaggedAffected, flagged),
     attention_recall: ratio(flaggedAffected, affected),
     false_alarm_rate: ratio(flaggedUnaffected, unaffected),
+    // An invalidated record that carries no stale mark and no review flag is served to agents as if
+    // it were true. A notes file is never updated by a commit, so for notes this is 100% by construction.
+    silent_stale_rate: ratio(count((r) => r.truth === "invalidated" && !r.flagged), invalidated),
+    invalidated_per_commit: Math.round((invalidated / set.scenarios.length) * 100) / 100,
     rows,
   };
 }
@@ -117,7 +138,7 @@ function factIds(pkg: any): string[] {
   return [...new Set(out)];
 }
 
-async function retrievalBenchmark(w: World, name: string, memory: typeof MEMORY, queries: typeof QUERIES) {
+async function retrievalBenchmark(w: World, name: string, memory: typeof MEMORY, queries: typeof QUERIES, opts: { noise?: number } = {}) {
   const projectId = (await w.owner.ok("POST", `/api/orgs/${w.orgId}/projects`, { name, description: name === "Retrieval Shop" ? "Checkout, payments and catalogue" : "Shipment tracking service", framework: "Express + React" })).id;
   const { token } = await agentToken(w, [projectId], "retrieval");
   const m = await mcpClient(w.baseUrl, token, "retrieval");
@@ -128,10 +149,22 @@ async function retrievalBenchmark(w: World, name: string, memory: typeof MEMORY,
     keyOf.set(r.recorded.id, rec.key);
     order.push(rec.key);
   }
+  if (opts.noise) {
+    // Written directly through the domain layer: the MCP rate limit (120 calls/minute) would make 2000 writes slow.
+    const actor = { kind: "user" as const, userId: w.owner.id, organizationId: w.orgId, orgRole: "owner" as const };
+    let i = 0;
+    for (const input of scaleNoise(opts.noise)) {
+      await createKnowledge(w.h.dbs, actor, projectId, input);
+      order.push(`noise:${i++}`); // the recency baseline sees the noise as the newest records
+    }
+  }
   await w.h.drain();
   const systems: Record<string, Array<{ query: string; returned: string[]; coverage: number; precision: number }>> = { devmemory: [], fulltext_search: [], recency: [] };
+  const contextMs: number[] = [];
   for (const q of queries) {
+    const t0 = performance.now();
     const pkg = await m.call("get_project_context", { project_id: projectId, task_description: q.task, purpose: "implement", file_paths: q.files ?? [] });
+    contextMs.push(performance.now() - t0);
     const dm = factIds(pkg).map((id) => keyOf.get(id) ?? `other:${id.slice(0, 6)}`);
     const k = Math.max(1, dm.length);
     const fts = await m.call("search_project_memory", { project_id: projectId, query: q.task, limit: Math.min(30, k) });
@@ -143,7 +176,8 @@ async function retrievalBenchmark(w: World, name: string, memory: typeof MEMORY,
   }
   await m.close();
   const summary = Object.fromEntries(Object.entries(systems).map(([n, rs]) => [n, { mean_coverage: mean(rs.map((r) => r.coverage)), mean_precision: mean(rs.map((r) => r.precision)), full_coverage_queries: rs.filter((r) => r.coverage === 1).length, mean_returned: mean(rs.map((r) => r.returned.length)) }]));
-  return { records: memory.length, queries: queries.length, summary, per_query: systems };
+  const round = (x: number) => Math.round(x * 10) / 10;
+  return { records: memory.length + (opts.noise ?? 0), queries: queries.length, summary, per_query: systems, get_project_context_ms: { p50: round(percentile(contextMs, 50)), max: round(Math.max(...contextMs)) } };
 }
 
 // ── 3. Tenant isolation ──────────────────────────────────────────────
@@ -395,29 +429,34 @@ function markdown(r: any) {
     "",
     "## Stale detection",
     "",
-    `${s.scenarios} commit scenarios × 7 labelled knowledge records = ${s.labelled_pairs} pairs.`,
-    "",
-    "| Metric | Value |",
-    "|---|---|",
-    `| Stale precision (marked stale and truly invalidated) | ${pct(s.stale_precision)} |`,
-    `| Stale recall (invalidated records marked stale) | ${pct(s.stale_recall)} |`,
-    `| Attention precision (any flag, truly affected) | ${pct(s.attention_precision)} |`,
-    `| Attention recall (affected records flagged at all) | ${pct(s.attention_recall)} |`,
-    `| False-alarm rate on unaffected records | ${pct(s.false_alarm_rate)} |`,
-    "",
-    "Errors (label ≠ outcome):",
-    "",
-    "| Scenario | Record | Label | Outcome | System's reason |",
-    "|---|---|---|---|---|",
-    ...s.rows
-      .filter((x: any) => (x.truth === "invalidated" && !x.markedStale) || (x.truth !== "invalidated" && x.markedStale) || (x.truth === "unaffected" && x.flagged) || (x.truth === "review" && !x.flagged))
-      .map((x: any) => `| ${x.scenario} ${x.description} | ${RECORD_NAMES[x.record as R]} | ${x.truth} | ${x.markedStale ? "marked stale" : x.flagged ? "needs review" : "not flagged"} | ${(x.reason ?? "—").replaceAll("|", "\\|").replaceAll("`", "")} |`),
-    "",
+    ...[["Held-out set (billing API; written by a separate session that never read the detector, not used for tuning)", r.stale_detection_heldout], ["Development set (shop; the detector was fixed against it, so this is optimistic)", s]].flatMap(([title, set]: any) => [
+      `### ${title}`,
+      "",
+      `${set.scenarios} commit scenarios × ${set.records} labelled knowledge records = ${set.labelled_pairs} pairs.`,
+      "",
+      "| Metric | Value |",
+      "|---|---|",
+      `| Stale precision (marked stale and truly invalidated) | ${pct(set.stale_precision)} |`,
+      `| Stale recall (invalidated records marked stale) | ${pct(set.stale_recall)} |`,
+      `| Attention precision (any flag, truly affected) | ${pct(set.attention_precision)} |`,
+      `| Attention recall (affected records flagged at all) | ${pct(set.attention_recall)} |`,
+      `| False-alarm rate on unaffected records | ${pct(set.false_alarm_rate)} |`,
+      `| Silent stale rate (invalidated records with no mark or flag; a notes file: 100%) | ${pct(set.silent_stale_rate)} |`,
+      "",
+      "Errors (label ≠ outcome):",
+      "",
+      "| Scenario | Record | Label | Outcome | System's reason |",
+      "|---|---|---|---|---|",
+      ...set.rows
+        .filter((x: any) => (x.truth === "invalidated" && !x.markedStale) || (x.truth !== "invalidated" && x.markedStale) || (x.truth === "unaffected" && x.flagged) || (x.truth === "review" && !x.flagged))
+        .map((x: any) => `| ${x.scenario} ${x.description} | ${x.name} | ${x.truth} | ${x.markedStale ? "marked stale" : x.flagged ? "needs review" : "not flagged"} | ${(x.reason ?? "—").replaceAll("|", "\\|").replaceAll("`", "")} |`),
+      "",
+    ]),
     "## Context retrieval",
     "",
     "Baselines get the same number of results DevMemory returned for each query.",
     "",
-    ...[["Held-out set (shipment tracking; written separately, not used for tuning)", r.retrieval_heldout], ["Development set (shop; ranking was tuned on it, so this is optimistic)", r.retrieval]].flatMap(([title, set]: any) => [
+    ...[["Held-out set (shipment tracking; written separately, not used for tuning)", r.retrieval_heldout], ...(r.retrieval_scale ? [[`Held-out set at scale: the same 21 records and 12 queries inside ${r.retrieval_scale.records - 21} unrelated records (context p50 ${r.retrieval_scale.get_project_context_ms.p50} ms, max ${r.retrieval_scale.get_project_context_ms.max} ms)`, r.retrieval_scale]] : []), ["Development set (shop; ranking was tuned on it, so this is optimistic)", r.retrieval]].flatMap(([title, set]: any) => [
       `### ${title}`,
       "",
       `${set.records} memory records, ${set.queries} task queries.`,
@@ -469,14 +508,21 @@ function markdown(r: any) {
 }
 
 const started = new Date();
-const w = await createWorld();
+// BENCH_RERANK=<model> measures retrieval with the language-model re-ranker (costs real usage).
+const reranker = process.env.BENCH_RERANK ? llmReranker(claudeCliCompleter(process.env.BENCH_RERANK), { timeoutMs: 120_000 }) : undefined;
+const w = await createWorld({ contextReranker: reranker });
 try {
   console.log("stale detection …");
-  const stale_detection = await staleBenchmark(w);
+  const stale_detection = await staleBenchmark(w, STALE_DEV);
+  console.log("stale detection, held-out set …");
+  const stale_detection_heldout = await staleBenchmark(w, STALE_HELDOUT);
   console.log("context retrieval …");
   const retrieval = await retrievalBenchmark(w, "Retrieval Shop", MEMORY, QUERIES);
   console.log("context retrieval, held-out set …");
   const retrieval_heldout = await retrievalBenchmark(w, "Retrieval Shipments", HELDOUT_MEMORY, HELDOUT_QUERIES);
+  const scaleN = Number(process.env.BENCH_SCALE_NOISE ?? 2000);
+  console.log(`context retrieval, held-out set inside ${scaleN} unrelated records …`);
+  const retrieval_scale = await retrievalBenchmark(w, "Retrieval Shipments at scale", HELDOUT_MEMORY, HELDOUT_QUERIES, { noise: scaleN });
   console.log("tenant isolation …");
   const isolation = await isolationBenchmark(w);
   console.log("capture reliability …");
@@ -497,7 +543,9 @@ try {
     platform: `${process.platform}-${process.arch}`,
     json_file: jsonFile,
     stale_detection,
+    stale_detection_heldout,
     retrieval,
+    retrieval_scale,
     retrieval_heldout,
     isolation,
     capture,

@@ -1,4 +1,4 @@
-import { CredentialVault, gitlabAllowedHosts } from "@devmemory/core";
+import { CredentialVault, contextRerankerFromEnv, gitlabAllowedHosts } from "@devmemory/core";
 import { assertAppRoleRestricted, createDatabases, loadEnv } from "@devmemory/db";
 import { Redis } from "ioredis";
 import { buildServer } from "./server.js";
@@ -34,6 +34,7 @@ const app = await buildServer(dbs, {
   rateLimitRedis: redis,
   allowLocalRepos: process.env.DEVMEMORY_ALLOW_LOCAL_REPOS === "true",
   logLevel: process.env.LOG_LEVEL,
+  contextReranker: contextRerankerFromEnv(),
 });
 const port = Number(process.env.PORT ?? process.env.API_PORT ?? 4000); // Cloud Run sets PORT
 await app.listen({ port, host: process.env.API_HOST ?? "0.0.0.0" });

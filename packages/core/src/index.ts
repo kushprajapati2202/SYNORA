@@ -21,4 +21,7 @@ export * from "./permissions.js";
 export * from "./retrieval.js";
 export * from "./scan.js";
 export * from "./semantic-review.js";
+export * from "./semantic-stage.js";
+export * from "./rerank.js";
+export * from "./claude.js";
 export * from "./sql.js";

@@ -13,6 +13,7 @@ import {
   createKnowledge,
   getKnowledgeDetail,
   getProjectContext,
+  type ContextOptions,
   listProjects,
   reportConflict,
   resolveAgentToken,
@@ -72,7 +73,7 @@ function slim(k: { id: string; type: string; title: string; summary: string; sta
   return { id: k.id, type: k.type, title: k.title, summary: k.summary.slice(0, 400), status: k.status, source_type: k.sourceType, confidence: k.confidence, module: k.module, file_paths: k.filePaths.slice(0, 10), version: k.version, updated_at: k.updatedAt.toISOString(), last_verified_commit: k.lastVerifiedCommit };
 }
 
-export function buildMcpServer(dbs: Databases, baseActor: Actor, log?: Logger): McpServer {
+export function buildMcpServer(dbs: Databases, baseActor: Actor, log?: Logger, contextOptions: ContextOptions = {}): McpServer {
   const server = new McpServer({ name: "devmemory", version: "0.1.0" }, { instructions: INSTRUCTIONS });
   const withSession = (ref?: string): Actor => (ref ? { ...baseActor, agentSessionRef: ref } : baseActor);
   const run = async (fn: () => Promise<unknown>) => {
@@ -140,7 +141,7 @@ export function buildMcpServer(dbs: Databases, baseActor: Actor, log?: Logger): 
       },
       annotations: { readOnlyHint: true },
     },
-    async (args) => run(async () => getProjectContext(dbs, withSession(args.session_ref), args.project_id, contextRequestSchema.parse({ ...args, file_paths: args.file_paths ?? [] }))),
+    async (args) => run(async () => getProjectContext(dbs, withSession(args.session_ref), args.project_id, contextRequestSchema.parse({ ...args, file_paths: args.file_paths ?? [] }), contextOptions)),
   );
 
   server.registerTool(
@@ -375,7 +376,7 @@ export function buildMcpServer(dbs: Databases, baseActor: Actor, log?: Logger): 
   return server;
 }
 
-export function registerMcpRoutes(app: FastifyInstance, dbs: Databases, oauth: OAuthConfig) {
+export function registerMcpRoutes(app: FastifyInstance, dbs: Databases, oauth: OAuthConfig, contextOptions: ContextOptions = {}) {
   const handle = async (req: FastifyRequest, reply: FastifyReply) => {
     const auth = req.headers.authorization;
     const token = auth?.startsWith("Bearer ") ? auth.slice(7).trim() : undefined;
@@ -394,7 +395,7 @@ export function registerMcpRoutes(app: FastifyInstance, dbs: Databases, oauth: O
     }
     const sessionHeader = req.headers["x-devmemory-session"];
     const scoped: Actor = typeof sessionHeader === "string" && sessionHeader.length <= 200 ? { ...actor, agentSessionRef: sessionHeader } : actor;
-    const server = buildMcpServer(dbs, scoped, req.log);
+    const server = buildMcpServer(dbs, scoped, req.log, contextOptions);
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     reply.hijack();
     reply.raw.on("close", () => {

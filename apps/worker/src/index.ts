@@ -1,4 +1,4 @@
-import { CredentialVault, createProviderResolver, providerConfigFromEnv, pruneOAuth } from "@devmemory/core";
+import { CredentialVault, createProviderResolver, providerConfigFromEnv, pruneOAuth, semanticReviewerFromEnv } from "@devmemory/core";
 import { sql } from "drizzle-orm";
 import { createDatabases, loadEnv } from "@devmemory/db";
 import { createIrysAdapterFromEnv } from "@devmemory/irys-adapter";
@@ -16,6 +16,7 @@ const irys = createIrysAdapterFromEnv();
 const vault = CredentialVault.fromEnv();
 const providerConfig = providerConfigFromEnv(vault);
 const providers = createProviderResolver(providerConfig);
+const semantic = semanticReviewerFromEnv();
 
 // Session-level advisory lock on a dedicated connection elects the single Irys writer.
 const lockConn = postgres(process.env.DATABASE_URL_SYSTEM!, { max: 1, onnotice: () => {} });
@@ -39,6 +40,7 @@ log("info", "repository providers", {
   gitlab_allowed_hosts: providerConfig.gitlabAllowedHosts,
   per_repository_credentials: vault ? "enabled" : "disabled (DEVMEMORY_ENCRYPTION_KEY not set)",
 });
+log("info", "semantic review", semantic ? { mode: semantic.options.mode, reviewer: semantic.completer.name } : { mode: "off" });
 
 let stopping = false;
 for (const sig of ["SIGINT", "SIGTERM"] as const) {
@@ -69,7 +71,7 @@ while (!stopping) {
     await maintenance().catch((e) => log("warn", "maintenance failed", { error: (e as Error).message }));
   }
   try {
-    const n = await runOnce({ dbs, irys, providers, maxAttempts, isIrysWriter: () => irysWriter, log });
+    const n = await runOnce({ dbs, irys, providers, maxAttempts, isIrysWriter: () => irysWriter, log, semantic });
     if (!n) await new Promise((r) => setTimeout(r, pollMs));
   } catch (e) {
     log("error", "worker loop error", { error: (e as Error).message });

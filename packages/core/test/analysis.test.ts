@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyFile, detectRoutes, extractPatchSignals, mentionedIdentifiers, parseManifests } from "../src/analysis.js";
+import { layersConnect, recordLayers, scopeTokens } from "../src/changes.js";
 import { signGithubPayload, verifyGithubSignature, generateAgentToken, hashPassword, verifyPassword } from "../src/crypto.js";
 import { backoffMs } from "../src/outbox.js";
 import { redact } from "../src/audit.js";
@@ -35,9 +36,54 @@ describe("extractPatchSignals", () => {
     expect(s.removedRoutes).toEqual(["/api/v1/pay"]);
     expect(s.removedKeys).toEqual([]);
   });
+  const mod = (path: string, patch: string) => ({ path, status: "modified" as const, additions: 1, deletions: 1, binary: false, patch });
+  it("ignores names a declaration introduces (local variables)", () => {
+    const s = extractPatchSignals([mod("src/routes/payments.js", "-  const payment = await create({ amount: 1 });\n-  res.json({ id: payment.id });\n+  const rzOrder = await create({ amount: 1 });\n+  res.json({ id: rzOrder.id });")]);
+    expect(s.removedKeys).toEqual([]);
+  });
+  it("detects request inputs read through req.body and destructuring", () => {
+    const a = extractPatchSignals([mod("src/routes/payments.js", "-  create({ amount: req.body.amount });\n+  create({ amount: req.body.amountPaise });")]);
+    expect(a.removedRequestFields).toEqual(["amount"]);
+    expect(a.addedRequestFields).toEqual(["amountPaise"]);
+    expect(a.origins.amount).toEqual(["src/routes/payments.js"]);
+    const b = extractPatchSignals([mod("src/users.ts", "-  const { name, email } = req.body;\n+  const { fullName, email } = req.body;")]);
+    expect(b.removedRequestFields).toEqual(["name"]);
+  });
+  it("reads schema changes from migrations and schema files", () => {
+    const added = (patch: string) => extractPatchSignals([{ path: "db/migrations/002.sql", status: "added", additions: 1, deletions: 0, binary: false, patch }]);
+    expect(added("+alter table orders rename column total to total_paise;").removedColumns).toEqual(["total"]);
+    expect(added("+ALTER TABLE invoices DROP COLUMN IF EXISTS due_date;").removedColumns).toEqual(["due_date"]);
+    expect(added("+alter table invoices add column currency text not null default 'INR';").removedColumns).toEqual([]);
+    expect(added("+alter table invoices add column currency text;").addedColumns).toEqual(["currency"]);
+    const edited = extractPatchSignals([mod("db/schema.sql", "-create table orders (id uuid primary key, total integer not null);\n+create table orders (id uuid primary key, total_paise integer not null);")]);
+    expect(edited.removedColumns).toEqual(["total"]);
+    const knex = extractPatchSignals([{ path: "migrations/003_rename.js", status: "added", additions: 1, deletions: 0, binary: false, patch: "+  t.renameColumn('total', 'total_paise');" }]);
+    expect(knex.removedColumns).toEqual(["total"]);
+  });
   it("matches identifiers as whole words only", () => {
     expect(mentionedIdentifiers('{"response_fields":["id","status"]}', ["status"])).toEqual(["status"]);
     expect(mentionedIdentifiers("paymentStatus is returned", ["status"])).toEqual([]);
+  });
+});
+
+describe("change scoping", () => {
+  it("extracts domain words from paths and module names", () => {
+    expect(scopeTokens("web/components/OrderSummary.jsx")).toEqual(["order", "summary"]);
+    expect(scopeTokens("src/routes/payments.js")).toEqual(["payment"]);
+    expect(scopeTokens("orders")).toEqual(["order"]);
+  });
+  it("connects layers along the data flow only", () => {
+    const L = (...x: Array<"api" | "db" | "frontend" | "other">) => new Set(x);
+    expect(layersConnect(L("api"), L("db"))).toBe(false);
+    expect(layersConnect(L("db"), L("frontend"))).toBe(false);
+    expect(layersConnect(L("db"), L("api"))).toBe(true);
+    expect(layersConnect(L("api"), L("frontend"))).toBe(true);
+    expect(layersConnect(L("other"), L("db"))).toBe(true);
+    expect(layersConnect(L("api"), L())).toBe(true);
+  });
+  it("derives a record's layers from its type and files", () => {
+    expect([...recordLayers("observation", ["db/migrations/"])]).toEqual(["db"]);
+    expect([...recordLayers("api_contract", [])]).toEqual(["api"]);
   });
 });
 

@@ -9,19 +9,42 @@
  * numbers are read from the system benchmark's JSON, so run `npm run bench:system`
  * first if the stale scenarios changed. Costs real usage for LLM reviewers.
  *
+ * Sets: --set dev (14 scenarios, stale.ts), heldout (20 scenarios, stale-heldout.ts) or both (default).
+ *
  * Detectors reported:
- *   regex  – the deterministic detector in packages/core/src/changes.ts
- *   llm    – the reviewer judges every record against the diff
- *   hybrid – regex picks candidates (anything it flagged); the reviewer decides stale / review / clear
+ *   regex     – the deterministic detector in packages/core/src/changes.ts
+ *   llm       – the reviewer judges every record against the diff
+ *   hybrid    – regex picks candidates (anything it flagged); the reviewer decides stale / review / clear
+ *   advisory  – the product's default policy (semantic-stage.ts): regex decides stale; the reviewer can
+ *               only add reviews (verdict ≠ unaffected, confidence ≥ 0.5)
+ *   assertive – the opt-in policy: as advisory, and a confident "invalidated" (≥ 0.8) on a record
+ *               that is not a decision also marks it stale
  */
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { LocalGitProvider, semanticReview, type ReviewRecord, type SemanticVerdict, type TextCompleter } from "@devmemory/core";
-import { BASE_FILES, RECORD_NAMES, STALE_RECORDS, STALE_SCENARIOS, type R, type StaleScenario } from "./scenarios/stale.js";
+import { BASE_FILES, RECORD_NAMES, STALE_RECORDS, STALE_SCENARIOS } from "./scenarios/stale.js";
+import { HELDOUT_BASE_FILES, HELDOUT_RECORD_NAMES, HELDOUT_RECORDS, HELDOUT_SCENARIOS } from "./scenarios/stale-heldout.js";
+
+type Scenario = { id: string; description: string; change: { write?: Record<string, string>; remove?: string[]; move?: Array<[string, string]> }; invalidated: string[]; review: string[] };
+interface StaleSet {
+  name: "dev" | "heldout";
+  systemKey: "stale_detection" | "stale_detection_heldout";
+  files: Record<string, string>;
+  records: Array<{ key: string; tool: string; args: Record<string, unknown> }>;
+  names: Record<string, string>;
+  scenarios: Scenario[];
+}
+const SETS: StaleSet[] = [
+  { name: "dev", systemKey: "stale_detection", files: BASE_FILES, records: STALE_RECORDS, names: RECORD_NAMES, scenarios: STALE_SCENARIOS },
+  { name: "heldout", systemKey: "stale_detection_heldout", files: HELDOUT_BASE_FILES, records: HELDOUT_RECORDS, names: HELDOUT_RECORD_NAMES, scenarios: HELDOUT_SCENARIOS },
+];
+const INTENT_TYPES = new Set(["decision", "convention", "architecture", "task", "question", "risk"]);
 import { irysCompleterFromEnv } from "./irys-completer.js";
+import { claudeCliCompleter } from "./claude-cli.js";
 
 const RESULTS = join(import.meta.dirname, "results");
 const today = new Date().toISOString().slice(0, 10);
@@ -36,40 +59,14 @@ const { values: args } = parseArgs({
     "system-results": { type: "string" },
     label: { type: "string" },
     "timeout-s": { type: "string", default: "180" },
+    set: { type: "string", default: "both" },
   },
 });
 
 // ── Reviewers ────────────────────────────────────────────────────────
 
-function claudeCompleter(model: string): TextCompleter {
-  return {
-    name: `claude-${model}`,
-    complete(prompt) {
-      const cli = ["-p", prompt, "--model", model, "--output-format", "json", "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config", "--tools", ""];
-      return new Promise((resolve, reject) => {
-        const child = spawn("claude", cli, { cwd: tmpdir(), stdio: ["ignore", "pipe", "pipe"] });
-        let out = "";
-        let err = "";
-        child.stdout.on("data", (d) => (out += d));
-        child.stderr.on("data", (d) => (err += d));
-        const timer = setTimeout(() => child.kill("SIGTERM"), Number(args["timeout-s"]) * 1000);
-        child.on("close", (code) => {
-          clearTimeout(timer);
-          try {
-            const j = JSON.parse(out);
-            if (code !== 0 || j.is_error) return reject(new Error(`claude exit ${code}: ${String(j.result ?? err).slice(0, 300)}`));
-            resolve({ text: String(j.result ?? ""), costUsd: j.total_cost_usd ?? null, inputTokens: j.usage?.input_tokens ?? null, outputTokens: j.usage?.output_tokens ?? null });
-          } catch {
-            reject(new Error(`claude exit ${code}: ${(err || out).slice(0, 300)}`));
-          }
-        });
-      });
-    },
-  };
-}
-
 function reviewer(): TextCompleter {
-  if (args.reviewer === "claude") return claudeCompleter(args.model!);
+  if (args.reviewer === "claude") return claudeCliCompleter(args.model!, Number(args["timeout-s"]));
   if (args.reviewer === "irys") return irysCompleterFromEnv();
   throw new Error(`unknown --reviewer ${args.reviewer} (claude | irys)`);
 }
@@ -86,10 +83,10 @@ function writeFiles(dir: string, files: Record<string, string>) {
   }
 }
 
-async function scenarioDiff(s: StaleScenario) {
+async function scenarioDiff(set: StaleSet, s: Scenario) {
   const dir = mkdtempSync(join(tmpdir(), "devmemory-semantic-"));
   git(dir, "init", "-q", "-b", "main");
-  writeFiles(dir, BASE_FILES);
+  writeFiles(dir, set.files);
   git(dir, "add", "-A");
   git(dir, "commit", "-q", "-m", "Initial commit");
   if (s.change.write) writeFiles(dir, s.change.write);
@@ -107,15 +104,16 @@ async function scenarioDiff(s: StaleScenario) {
   return { diff, files };
 }
 
-const REVIEW_RECORDS: ReviewRecord[] = STALE_RECORDS.map((r) => {
-  const { title, file_paths, ...rest } = r.args as { title: string; file_paths?: string[] } & Record<string, unknown>;
-  return { id: r.key, type: r.tool.replace(/^record_/, ""), title, content: rest, filePaths: file_paths };
-});
+const reviewRecords = (set: StaleSet): ReviewRecord[] =>
+  set.records.map((r) => {
+    const { title, file_paths, ...rest } = r.args as { title: string; file_paths?: string[] } & Record<string, unknown>;
+    return { id: r.key, type: r.tool.replace(/^record_/, ""), title, content: rest, filePaths: file_paths };
+  });
 
 // ── Scoring ──────────────────────────────────────────────────────────
 
 type Truth = "invalidated" | "review" | "unaffected";
-type Row = { scenario: string; record: R; truth: Truth; markedStale: boolean; flagged: boolean };
+type Row = { scenario: string; record: string; truth: Truth; markedStale: boolean; flagged: boolean };
 
 function ratio(a: number, b: number) {
   return b === 0 ? null : Math.round((a / b) * 1000) / 1000;
@@ -131,11 +129,11 @@ function metrics(rows: Row[]) {
     false_alarm_rate: ratio(c((r) => r.flagged && r.truth === "unaffected"), c((r) => r.truth === "unaffected")),
   };
 }
-function truthOf(s: StaleScenario, r: R): Truth {
+function truthOf(s: Scenario, r: string): Truth {
   return s.invalidated.includes(r) ? "invalidated" : s.review.includes(r) ? "review" : "unaffected";
 }
 
-function loadRegexRows(): Map<string, { markedStale: boolean; flagged: boolean }> {
+function loadRegexRows(set: StaleSet): Map<string, { markedStale: boolean; flagged: boolean }> {
   const path =
     args["system-results"] ??
     readdirSync(RESULTS)
@@ -146,7 +144,8 @@ function loadRegexRows(): Map<string, { markedStale: boolean; flagged: boolean }
   if (!path || !existsSync(path)) throw new Error("No system benchmark results found: run `npm run bench:system` first");
   const j = JSON.parse(readFileSync(path, "utf8"));
   const m = new Map<string, { markedStale: boolean; flagged: boolean }>();
-  for (const r of j.stale_detection.rows) m.set(`${r.scenario}/${r.record}`, { markedStale: r.markedStale, flagged: r.flagged });
+  if (!j[set.systemKey]) throw new Error(`${path} has no ${set.systemKey}: run \`npm run bench:system\` first`);
+  for (const r of j[set.systemKey].rows) m.set(`${r.scenario}/${r.record}`, { markedStale: r.markedStale, flagged: r.flagged });
   console.log(`regex rows from ${path}`);
   return m;
 }
@@ -162,37 +161,49 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
 
 async function main() {
   const completer = reviewer();
-  const regex = loadRegexRows();
+  const sets = args.set === "both" ? SETS : SETS.filter((x) => x.name === args.set);
+  if (!sets.length) throw new Error(`unknown --set ${args.set} (dev | heldout | both)`);
+  for (const set of sets) await runSet(completer, set);
+}
+
+async function runSet(completer: TextCompleter, set: StaleSet) {
+  const regex = loadRegexRows(set);
   const trials = Number(args.trials);
-  const jobs = STALE_SCENARIOS.flatMap((s) => Array.from({ length: trials }, (_, t) => ({ s, t })));
+  const records = reviewRecords(set);
+  const typeOf = new Map(records.map((r) => [r.id, r.type]));
+  const jobs = set.scenarios.flatMap((s) => Array.from({ length: trials }, (_, t) => ({ s, t })));
   const diffs = new Map<string, Awaited<ReturnType<typeof scenarioDiff>>>();
-  for (const s of STALE_SCENARIOS) diffs.set(s.id, await scenarioDiff(s));
+  for (const s of set.scenarios) diffs.set(s.id, await scenarioDiff(set, s));
 
   const runs: Array<{ scenario: string; trial: number; ms: number; cost_usd: number | null; prompt_chars: number; error?: string; judgements: Array<{ id: string; verdict: SemanticVerdict; confidence: number; reason: string; missing?: boolean }> }> = [];
   await pool(jobs, Number(args.concurrency), async ({ s, t }) => {
     const d = diffs.get(s.id)!;
     try {
-      const r = await semanticReview(completer, d.diff, REVIEW_RECORDS, { files: d.files });
+      const r = await semanticReview(completer, d.diff, records, { files: d.files });
       runs.push({ scenario: s.id, trial: t, ms: r.ms, cost_usd: r.costUsd, prompt_chars: r.promptChars, judgements: r.judgements });
-      console.log(`${s.id} t${t}: ${r.judgements.map((j) => `${j.id}=${j.verdict[0]}`).join(" ")} (${r.ms} ms${r.costUsd != null ? `, $${r.costUsd.toFixed(4)}` : ""})`);
+      console.log(`${set.name} ${s.id} t${t}: ${r.judgements.map((j) => `${j.id}=${j.verdict[0]}`).join(" ")} (${r.ms} ms${r.costUsd != null ? `, $${r.costUsd.toFixed(4)}` : ""})`);
     } catch (e) {
       runs.push({ scenario: s.id, trial: t, ms: 0, cost_usd: null, prompt_chars: 0, error: (e as Error).message, judgements: [] });
-      console.log(`${s.id} t${t}: ERROR ${(e as Error).message}`);
+      console.log(`${set.name} ${s.id} t${t}: ERROR ${(e as Error).message}`);
     }
   });
   runs.sort((a, b) => a.scenario.localeCompare(b.scenario) || a.trial - b.trial);
 
-  const rows = { regex: [] as Row[], llm: [] as Row[], hybrid: [] as Row[] };
+  const rows = { regex: [] as Row[], llm: [] as Row[], hybrid: [] as Row[], advisory: [] as Row[], assertive: [] as Row[] };
   const detail: Array<Record<string, unknown>> = [];
-  for (const s of STALE_SCENARIOS) {
-    for (const rec of STALE_RECORDS) {
+  for (const s of set.scenarios) {
+    for (const rec of set.records) {
       const truth = truthOf(s, rec.key);
       const rx = regex.get(`${s.id}/${rec.key}`) ?? { markedStale: false, flagged: false };
       rows.regex.push({ scenario: s.id, record: rec.key, truth, ...rx });
       for (const run of runs.filter((x) => x.scenario === s.id && !x.error)) {
         const j = run.judgements.find((x) => x.id === rec.key)!;
+        const adds = !j.missing && j.verdict !== "unaffected" && j.confidence >= 0.5;
+        const asserts = !j.missing && j.verdict === "invalidated" && j.confidence >= 0.8 && !INTENT_TYPES.has(typeOf.get(rec.key) ?? "");
         rows.llm.push({ scenario: s.id, record: rec.key, truth, markedStale: j.verdict === "invalidated", flagged: j.verdict !== "unaffected" });
         rows.hybrid.push({ scenario: s.id, record: rec.key, truth, markedStale: rx.flagged && j.verdict === "invalidated", flagged: rx.flagged && j.verdict !== "unaffected" });
+        rows.advisory.push({ scenario: s.id, record: rec.key, truth, markedStale: rx.markedStale, flagged: rx.flagged || adds });
+        rows.assertive.push({ scenario: s.id, record: rec.key, truth, markedStale: rx.markedStale || asserts, flagged: rx.flagged || adds || asserts });
         detail.push({ scenario: s.id, trial: run.trial, record: rec.key, truth, regex: rx.markedStale ? "stale" : rx.flagged ? "review" : "—", llm: j.verdict, confidence: j.confidence, missing: j.missing ?? false, reason: j.reason });
       }
     }
@@ -203,11 +214,12 @@ async function main() {
   const result = {
     meta: {
       date: today,
+      set: set.name,
       reviewer: completer.name,
       with_files: args["with-files"],
       trials,
-      scenarios: STALE_SCENARIOS.length,
-      records_per_scenario: STALE_RECORDS.length,
+      scenarios: set.scenarios.length,
+      records_per_scenario: set.records.length,
       commit: execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim(),
       errors: runs.filter((r) => r.error).length,
       missing_verdicts: detail.filter((d) => d.missing).length,
@@ -215,15 +227,15 @@ async function main() {
       mean_ms_per_scenario: ok.length ? Math.round(ok.reduce((a, r) => a + r.ms, 0) / ok.length) : null,
       mean_prompt_chars: ok.length ? Math.round(ok.reduce((a, r) => a + r.prompt_chars, 0) / ok.length) : null,
     },
-    detectors: { regex: metrics(rows.regex), llm: metrics(rows.llm), hybrid: metrics(rows.hybrid) },
+    detectors: Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, metrics(v)])),
     detail,
     runs: runs.map(({ judgements, ...r }) => r),
   };
 
   mkdirSync(RESULTS, { recursive: true });
-  const base = join(RESULTS, `semantic-${args.reviewer}-${today}${args.label ? `-${args.label}` : ""}`);
+  const base = join(RESULTS, `semantic-${args.reviewer}-${set.name}-${today}${args.label ? `-${args.label}` : ""}`);
   writeFileSync(`${base}.json`, JSON.stringify(result, null, 2));
-  writeFileSync(`${base}.md`, markdown(result));
+  writeFileSync(`${base}.md`, markdown(result, set));
   console.log(`\nwrote ${base}.{json,md}`);
   console.table(result.detectors);
 }
@@ -231,12 +243,12 @@ async function main() {
 function pct(x: number | null) {
   return x == null ? "—" : `${(x * 100).toFixed(1)}%`;
 }
-function markdown(r: any) {
+function markdown(r: any, set: StaleSet) {
   const m = r.meta;
   const line = (name: string, d: any) => `| ${name} | ${pct(d.stale_precision)} | ${pct(d.stale_recall)} | ${pct(d.attention_precision)} | ${pct(d.attention_recall)} | ${pct(d.false_alarm_rate)} |`;
   const disagreements = r.detail.filter((d: any) => (d.truth === "invalidated") !== (d.llm === "invalidated") || (d.truth === "unaffected") !== (d.llm === "unaffected"));
   return [
-    `# Semantic stale detection: ${m.reviewer} (${m.date})`,
+    `# Semantic stale detection, ${m.set} set: ${m.reviewer} (${m.date})`,
     "",
     `${m.scenarios} scenarios × ${m.records_per_scenario} records, ${m.trials} trial(s). Full files sent: ${m.with_files ? "yes" : "no (diff only)"}. Errors: ${m.errors}. Missing verdicts: ${m.missing_verdicts}. Cost: ${m.total_cost_usd == null ? "not reported" : `$${m.total_cost_usd}`}. Mean latency per scenario: ${m.mean_ms_per_scenario ?? "—"} ms. Mean prompt: ${m.mean_prompt_chars ?? "—"} chars. Commit ${m.commit}.`,
     "",
@@ -245,6 +257,8 @@ function markdown(r: any) {
     line("regex (deterministic)", r.detectors.regex),
     line(`llm (${m.reviewer})`, r.detectors.llm),
     line(`hybrid (regex candidates, ${m.reviewer} decides)`, r.detectors.hybrid),
+    line("**advisory** (product default: regex + model may add reviews)", r.detectors.advisory),
+    line("**assertive** (opt-in: advisory + confident model verdict marks stale)", r.detectors.assertive),
     "",
     "Stale = record marked untrue. Attention = marked stale or sent for review. False alarms = unaffected records that were flagged.",
     "",
@@ -252,7 +266,7 @@ function markdown(r: any) {
     "",
     "| Scenario | Record | Label | Regex | Reviewer | Reason |",
     "|---|---|---|---|---|---|",
-    ...disagreements.map((d: any) => `| ${d.scenario} t${d.trial} | ${RECORD_NAMES[d.record as R]} | ${d.truth} | ${d.regex} | ${d.llm}${d.missing ? " (missing)" : ""} | ${String(d.reason).replaceAll("|", "\\|").replaceAll("\n", " ")} |`),
+    ...disagreements.map((d: any) => `| ${d.scenario} t${d.trial} | ${set.names[d.record] ?? d.record} | ${d.truth} | ${d.regex} | ${d.llm}${d.missing ? " (missing)" : ""} | ${String(d.reason).replaceAll("|", "\\|").replaceAll("\n", " ")} |`),
     "",
   ].join("\n");
 }

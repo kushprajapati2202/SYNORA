@@ -6,6 +6,8 @@ export type OutboxEventType =
   | "irys.ensure_workspace"
   | "repo.process_event"
   | "repo.scan_repository"
+  /** Optional second stage of change analysis by a language model (see semantic-stage.ts). */
+  | "repo.semantic_review"
   /** Legacy names (pre-GitLab); still drained so queued jobs are not stranded. */
   | "github.process_event"
   | "github.scan_repository";

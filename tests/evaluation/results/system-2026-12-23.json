@@ -1,22 +1,26 @@
 {
-  "started_at": "2026-12-23T16:47:13.326Z",
-  "commit": "1229263",
+  "started_at": "2026-12-23T18:45:46.176Z",
+  "commit": "3f7cd93",
   "node": "v20.20.2",
   "platform": "linux-x64",
   "json_file": "tests/evaluation/results/system-2026-12-23.json",
   "stale_detection": {
     "scenarios": 14,
+    "records": 7,
     "labelled_pairs": 98,
-    "stale_precision": 0.778,
-    "stale_recall": 0.778,
-    "attention_precision": 0.409,
-    "attention_recall": 0.529,
-    "false_alarm_rate": 0.16,
+    "stale_precision": 1,
+    "stale_recall": 1,
+    "attention_precision": 0.895,
+    "attention_recall": 1,
+    "false_alarm_rate": 0.025,
+    "silent_stale_rate": 0,
+    "invalidated_per_commit": 0.64,
     "rows": [
       {
         "scenario": "S01",
         "description": "Rename payment response field status → paymentStatus",
         "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -26,51 +30,57 @@
         "scenario": "S01",
         "description": "Rename payment response field status → paymentStatus",
         "record": "R1",
+        "name": "Create payment (contract)",
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "8feeab1 removed or renamed `status` in src/routes/payments.js"
+        "reason": "f2f94be removed or renamed `status` in src/routes/payments.js"
       },
       {
         "scenario": "S01",
         "description": "Rename payment response field status → paymentStatus",
         "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "8feeab1 removed or renamed `status` in src/routes/payments.js"
+        "reason": "f2f94be removed or renamed `status` in src/routes/payments.js"
       },
       {
         "scenario": "S01",
         "description": "Rename payment response field status → paymentStatus",
         "record": "R3",
+        "name": "Get order (contract)",
         "truth": "unaffected",
         "markedStale": false,
-        "flagged": true,
-        "reason": "References `status`, which 8feeab1 removed or renamed"
+        "flagged": false,
+        "reason": null
       },
       {
         "scenario": "S01",
         "description": "Rename payment response field status → paymentStatus",
         "record": "R4",
+        "name": "Checkout status UI (implementation)",
         "truth": "review",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which 8feeab1 removed or renamed"
+        "reason": "Linked to a record that f2f94be may have invalidated"
       },
       {
         "scenario": "S01",
         "description": "Rename payment response field status → paymentStatus",
         "record": "R6",
+        "name": "Orders table (observation)",
         "truth": "unaffected",
         "markedStale": false,
-        "flagged": true,
-        "reason": "References `status`, which 8feeab1 removed or renamed"
+        "flagged": false,
+        "reason": null
       },
       {
         "scenario": "S01",
         "description": "Rename payment response field status → paymentStatus",
         "record": "R7",
+        "name": "Order summary component (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -80,6 +90,7 @@
         "scenario": "S02",
         "description": "Add a currency field to the payment response",
         "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -89,24 +100,17 @@
         "scenario": "S02",
         "description": "Add a currency field to the payment response",
         "record": "R1",
+        "name": "Create payment (contract)",
         "truth": "review",
         "markedStale": false,
-        "flagged": false,
-        "reason": null
+        "flagged": true,
+        "reason": "8956a21 added `currency` in src/routes/payments.js, which this contract does not list"
       },
       {
         "scenario": "S02",
         "description": "Add a currency field to the payment response",
         "record": "R2",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S02",
-        "description": "Add a currency field to the payment response",
-        "record": "R3",
+        "name": "Payment creation endpoint (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -115,7 +119,18 @@
       {
         "scenario": "S02",
         "description": "Add a currency field to the payment response",
+        "record": "R3",
+        "name": "Get order (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S02",
+        "description": "Add a currency field to the payment response",
         "record": "R4",
+        "name": "Checkout status UI (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -125,6 +140,7 @@
         "scenario": "S02",
         "description": "Add a currency field to the payment response",
         "record": "R6",
+        "name": "Orders table (observation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -134,6 +150,7 @@
         "scenario": "S02",
         "description": "Add a currency field to the payment response",
         "record": "R7",
+        "name": "Order summary component (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -143,6 +160,7 @@
         "scenario": "S03",
         "description": "Delete the orders route file",
         "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -152,60 +170,67 @@
         "scenario": "S03",
         "description": "Delete the orders route file",
         "record": "R1",
+        "name": "Create payment (contract)",
         "truth": "unaffected",
         "markedStale": false,
-        "flagged": true,
-        "reason": "References `status`, which fcc57ce removed or renamed"
+        "flagged": false,
+        "reason": null
       },
       {
         "scenario": "S03",
         "description": "Delete the orders route file",
         "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
         "truth": "unaffected",
         "markedStale": false,
-        "flagged": true,
-        "reason": "References `order`, `status`, which fcc57ce removed or renamed"
+        "flagged": false,
+        "reason": null
       },
       {
         "scenario": "S03",
         "description": "Delete the orders route file",
         "record": "R3",
+        "name": "Get order (contract)",
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "fcc57ce removed or renamed `order`, `id`, `total`, `items`, `status`, `/api/v1/orders/:id` in src/routes/orders.js"
+        "reason": "85399fa removed or renamed `id`, `total`, `items`, `status`, `/api/v1/orders/:id` in src/routes/orders.js"
       },
       {
         "scenario": "S03",
         "description": "Delete the orders route file",
         "record": "R4",
+        "name": "Checkout status UI (implementation)",
         "truth": "unaffected",
         "markedStale": false,
-        "flagged": true,
-        "reason": "References `status`, which fcc57ce removed or renamed"
+        "flagged": false,
+        "reason": null
       },
       {
         "scenario": "S03",
         "description": "Delete the orders route file",
         "record": "R6",
+        "name": "Orders table (observation)",
         "truth": "unaffected",
         "markedStale": false,
-        "flagged": true,
-        "reason": "References `total`, `status`, which fcc57ce removed or renamed"
+        "flagged": false,
+        "reason": null
       },
       {
         "scenario": "S03",
         "description": "Delete the orders route file",
         "record": "R7",
+        "name": "Order summary component (implementation)",
         "truth": "review",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `order`, `total`, which fcc57ce removed or renamed"
+        "reason": "References `total`, which 85399fa removed or renamed"
       },
       {
         "scenario": "S04",
         "description": "Edit only a comment in the payments route",
         "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -215,6 +240,7 @@
         "scenario": "S04",
         "description": "Edit only a comment in the payments route",
         "record": "R1",
+        "name": "Create payment (contract)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -224,6 +250,7 @@
         "scenario": "S04",
         "description": "Edit only a comment in the payments route",
         "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -233,6 +260,7 @@
         "scenario": "S04",
         "description": "Edit only a comment in the payments route",
         "record": "R3",
+        "name": "Get order (contract)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -242,6 +270,7 @@
         "scenario": "S04",
         "description": "Edit only a comment in the payments route",
         "record": "R4",
+        "name": "Checkout status UI (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -251,6 +280,7 @@
         "scenario": "S04",
         "description": "Edit only a comment in the payments route",
         "record": "R6",
+        "name": "Orders table (observation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -260,6 +290,7 @@
         "scenario": "S04",
         "description": "Edit only a comment in the payments route",
         "record": "R7",
+        "name": "Order summary component (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -269,6 +300,7 @@
         "scenario": "S05",
         "description": "Edit the README",
         "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -278,6 +310,7 @@
         "scenario": "S05",
         "description": "Edit the README",
         "record": "R1",
+        "name": "Create payment (contract)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -287,6 +320,7 @@
         "scenario": "S05",
         "description": "Edit the README",
         "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -296,6 +330,7 @@
         "scenario": "S05",
         "description": "Edit the README",
         "record": "R3",
+        "name": "Get order (contract)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -305,6 +340,7 @@
         "scenario": "S05",
         "description": "Edit the README",
         "record": "R4",
+        "name": "Checkout status UI (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -314,6 +350,7 @@
         "scenario": "S05",
         "description": "Edit the README",
         "record": "R6",
+        "name": "Orders table (observation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -323,6 +360,7 @@
         "scenario": "S05",
         "description": "Edit the README",
         "record": "R7",
+        "name": "Order summary component (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -332,24 +370,27 @@
         "scenario": "S06",
         "description": "Rename a local variable in the payments route (response unchanged)",
         "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
         "truth": "unaffected",
-        "markedStale": true,
-        "flagged": true,
-        "reason": "fe4f75b removed or renamed `payment` in src/routes/payments.js"
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
       },
       {
         "scenario": "S06",
         "description": "Rename a local variable in the payments route (response unchanged)",
         "record": "R1",
+        "name": "Create payment (contract)",
         "truth": "unaffected",
-        "markedStale": true,
-        "flagged": true,
-        "reason": "fe4f75b removed or renamed `payment` in src/routes/payments.js"
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
       },
       {
         "scenario": "S06",
         "description": "Rename a local variable in the payments route (response unchanged)",
         "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -359,6 +400,7 @@
         "scenario": "S06",
         "description": "Rename a local variable in the payments route (response unchanged)",
         "record": "R3",
+        "name": "Get order (contract)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -368,15 +410,17 @@
         "scenario": "S06",
         "description": "Rename a local variable in the payments route (response unchanged)",
         "record": "R4",
+        "name": "Checkout status UI (implementation)",
         "truth": "unaffected",
         "markedStale": false,
-        "flagged": true,
-        "reason": "References `payment`, which fe4f75b removed or renamed"
+        "flagged": false,
+        "reason": null
       },
       {
         "scenario": "S06",
         "description": "Rename a local variable in the payments route (response unchanged)",
         "record": "R6",
+        "name": "Orders table (observation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -386,6 +430,7 @@
         "scenario": "S06",
         "description": "Rename a local variable in the payments route (response unchanged)",
         "record": "R7",
+        "name": "Order summary component (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -395,6 +440,7 @@
         "scenario": "S07",
         "description": "Rename the request field amount → amountPaise",
         "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -404,7 +450,28 @@
         "scenario": "S07",
         "description": "Rename the request field amount → amountPaise",
         "record": "R1",
+        "name": "Create payment (contract)",
         "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "ae7a22b removed or renamed `amount` in src/routes/payments.js"
+      },
+      {
+        "scenario": "S07",
+        "description": "Rename the request field amount → amountPaise",
+        "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "ae7a22b removed or renamed `amount` in src/routes/payments.js; the record may describe it in another sense"
+      },
+      {
+        "scenario": "S07",
+        "description": "Rename the request field amount → amountPaise",
+        "record": "R3",
+        "name": "Get order (contract)",
+        "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
@@ -412,484 +479,2532 @@
       {
         "scenario": "S07",
         "description": "Rename the request field amount → amountPaise",
+        "record": "R4",
+        "name": "Checkout status UI (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "Linked to a record that ae7a22b may have invalidated"
+      },
+      {
+        "scenario": "S07",
+        "description": "Rename the request field amount → amountPaise",
+        "record": "R6",
+        "name": "Orders table (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S07",
+        "description": "Rename the request field amount → amountPaise",
+        "record": "R7",
+        "name": "Order summary component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S08",
+        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
+        "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S08",
+        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
+        "record": "R1",
+        "name": "Create payment (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S08",
+        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
         "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S08",
+        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
+        "record": "R3",
+        "name": "Get order (contract)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "645527e removed or renamed `status` in src/routes/orders.js"
+      },
+      {
+        "scenario": "S08",
+        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
+        "record": "R4",
+        "name": "Checkout status UI (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S08",
+        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
+        "record": "R6",
+        "name": "Orders table (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S08",
+        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
+        "record": "R7",
+        "name": "Order summary component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S09",
+        "description": "Move the payment endpoint from /api/v1 to /api/v2",
+        "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S09",
+        "description": "Move the payment endpoint from /api/v1 to /api/v2",
+        "record": "R1",
+        "name": "Create payment (contract)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "05495f8 removed or renamed `/api/v1/payments` in src/routes/payments.js"
+      },
+      {
+        "scenario": "S09",
+        "description": "Move the payment endpoint from /api/v1 to /api/v2",
+        "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "05495f8 removed or renamed `/api/v1/payments` in src/routes/payments.js"
+      },
+      {
+        "scenario": "S09",
+        "description": "Move the payment endpoint from /api/v1 to /api/v2",
+        "record": "R3",
+        "name": "Get order (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S09",
+        "description": "Move the payment endpoint from /api/v1 to /api/v2",
+        "record": "R4",
+        "name": "Checkout status UI (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "Linked to a record that 05495f8 may have invalidated"
+      },
+      {
+        "scenario": "S09",
+        "description": "Move the payment endpoint from /api/v1 to /api/v2",
+        "record": "R6",
+        "name": "Orders table (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S09",
+        "description": "Move the payment endpoint from /api/v1 to /api/v2",
+        "record": "R7",
+        "name": "Order summary component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S10",
+        "description": "Migration renames orders.total → total_paise",
+        "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S10",
+        "description": "Migration renames orders.total → total_paise",
+        "record": "R1",
+        "name": "Create payment (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S10",
+        "description": "Migration renames orders.total → total_paise",
+        "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S10",
+        "description": "Migration renames orders.total → total_paise",
+        "record": "R3",
+        "name": "Get order (contract)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "References `total`, which 5ba76d0 removed or renamed"
+      },
+      {
+        "scenario": "S10",
+        "description": "Migration renames orders.total → total_paise",
+        "record": "R4",
+        "name": "Checkout status UI (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S10",
+        "description": "Migration renames orders.total → total_paise",
+        "record": "R6",
+        "name": "Orders table (observation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "5ba76d0 removed or renamed `total` in db/migrations/002_rename_total.sql"
+      },
+      {
+        "scenario": "S10",
+        "description": "Migration renames orders.total → total_paise",
+        "record": "R7",
+        "name": "Order summary component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S11",
+        "description": "Change only a test file",
+        "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S11",
+        "description": "Change only a test file",
+        "record": "R1",
+        "name": "Create payment (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S11",
+        "description": "Change only a test file",
+        "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S11",
+        "description": "Change only a test file",
+        "record": "R3",
+        "name": "Get order (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S11",
+        "description": "Change only a test file",
+        "record": "R4",
+        "name": "Checkout status UI (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S11",
+        "description": "Change only a test file",
+        "record": "R6",
+        "name": "Orders table (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S11",
+        "description": "Change only a test file",
+        "record": "R7",
+        "name": "Order summary component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S12",
+        "description": "Reformat the payments route (whitespace only)",
+        "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S12",
+        "description": "Reformat the payments route (whitespace only)",
+        "record": "R1",
+        "name": "Create payment (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S12",
+        "description": "Reformat the payments route (whitespace only)",
+        "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S12",
+        "description": "Reformat the payments route (whitespace only)",
+        "record": "R3",
+        "name": "Get order (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S12",
+        "description": "Reformat the payments route (whitespace only)",
+        "record": "R4",
+        "name": "Checkout status UI (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S12",
+        "description": "Reformat the payments route (whitespace only)",
+        "record": "R6",
+        "name": "Orders table (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S12",
+        "description": "Reformat the payments route (whitespace only)",
+        "record": "R7",
+        "name": "Order summary component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S13",
+        "description": "Delete the checkout component",
+        "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S13",
+        "description": "Delete the checkout component",
+        "record": "R1",
+        "name": "Create payment (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S13",
+        "description": "Delete the checkout component",
+        "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S13",
+        "description": "Delete the checkout component",
+        "record": "R3",
+        "name": "Get order (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S13",
+        "description": "Delete the checkout component",
+        "record": "R4",
+        "name": "Checkout status UI (implementation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "7fedf17 removed or renamed `Paid` in web/components/Checkout.jsx"
+      },
+      {
+        "scenario": "S13",
+        "description": "Delete the checkout component",
+        "record": "R6",
+        "name": "Orders table (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S13",
+        "description": "Delete the checkout component",
+        "record": "R7",
+        "name": "Order summary component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S14",
+        "description": "Rename payments.js → payments.routes.js (content unchanged)",
+        "record": "R5",
+        "name": "Razorpay is the payment provider (decision)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "b8590e1 moved src/routes/payments.js → src/routes/payments.routes.js; update the file references"
+      },
+      {
+        "scenario": "S14",
+        "description": "Rename payments.js → payments.routes.js (content unchanged)",
+        "record": "R1",
+        "name": "Create payment (contract)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "b8590e1 moved src/routes/payments.js → src/routes/payments.routes.js; update the file references"
+      },
+      {
+        "scenario": "S14",
+        "description": "Rename payments.js → payments.routes.js (content unchanged)",
+        "record": "R2",
+        "name": "Payment creation endpoint (implementation)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "b8590e1 moved src/routes/payments.js → src/routes/payments.routes.js; update the file references"
+      },
+      {
+        "scenario": "S14",
+        "description": "Rename payments.js → payments.routes.js (content unchanged)",
+        "record": "R3",
+        "name": "Get order (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S14",
+        "description": "Rename payments.js → payments.routes.js (content unchanged)",
+        "record": "R4",
+        "name": "Checkout status UI (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S14",
+        "description": "Rename payments.js → payments.routes.js (content unchanged)",
+        "record": "R6",
+        "name": "Orders table (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "S14",
+        "description": "Rename payments.js → payments.routes.js (content unchanged)",
+        "record": "R7",
+        "name": "Order summary component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      }
+    ]
+  },
+  "stale_detection_heldout": {
+    "scenarios": 20,
+    "records": 10,
+    "labelled_pairs": 200,
+    "stale_precision": 1,
+    "stale_recall": 0.75,
+    "attention_precision": 0.828,
+    "attention_recall": 0.706,
+    "false_alarm_rate": 0.03,
+    "silent_stale_rate": 0.2,
+    "invalidated_per_commit": 1,
+    "rows": [
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "bf57d43 removed or renamed `number` in src/routes/invoices.ts"
+      },
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "bf57d43 removed or renamed `number` in src/routes/invoices.ts"
+      },
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "Linked to a record that bf57d43 may have invalidated"
+      },
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "References `number`, which bf57d43 removed or renamed"
+      },
+      {
+        "scenario": "HS01",
+        "description": "Rename create-invoice response field number → invoiceNumber",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "60d6865 removed or renamed `dueDate` in src/routes/invoices.ts"
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "60d6865 removed or renamed `dueDate` in src/routes/invoices.ts; the record may describe it in another sense"
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "Linked to a record that 60d6865 may have invalidated"
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS02",
+        "description": "Rename request field dueDate → dueOn (destructured from req.body)",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "7aacb4d removed or renamed `displayName` in src/routes/users.js"
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS03",
+        "description": "Update-user endpoint reads req.body.name instead of req.body.displayName",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "fe94085 removed or renamed `status` in src/routes/projects.js"
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "References `status`, which fe94085 removed or renamed"
+      },
+      {
+        "scenario": "HS04",
+        "description": "Drop status from the project responses (invoices also have a status field, untouched)",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "References `status`, which fe94085 removed or renamed"
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "e09a2e3 added `createdAt` in src/routes/projects.js, which this contract does not list"
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS05",
+        "description": "Add createdAt to the get-project response (non-breaking)",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "376fcf8 removed or renamed `amountCents` in src/types/api.ts; check whether this still holds"
+      },
+      {
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H1",
+        "name": "Create invoice (contract)",
         "truth": "review",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S07",
-        "description": "Rename the request field amount → amountPaise",
-        "record": "R3",
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S07",
-        "description": "Rename the request field amount → amountPaise",
-        "record": "R4",
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H3",
+        "name": "Get project (contract)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S07",
-        "description": "Rename the request field amount → amountPaise",
-        "record": "R6",
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H4",
+        "name": "Update current user (contract)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S07",
-        "description": "Rename the request field amount → amountPaise",
-        "record": "R7",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S08",
-        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
-        "record": "R5",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S08",
-        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
-        "record": "R1",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": true,
-        "reason": "References `status`, which a1dbe8e removed or renamed"
-      },
-      {
-        "scenario": "S08",
-        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
-        "record": "R2",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": true,
-        "reason": "References `status`, which a1dbe8e removed or renamed"
-      },
-      {
-        "scenario": "S08",
-        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
-        "record": "R3",
-        "truth": "invalidated",
-        "markedStale": true,
-        "flagged": true,
-        "reason": "a1dbe8e removed or renamed `status` in src/routes/orders.js"
-      },
-      {
-        "scenario": "S08",
-        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
-        "record": "R4",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": true,
-        "reason": "References `status`, which a1dbe8e removed or renamed"
-      },
-      {
-        "scenario": "S08",
-        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
-        "record": "R6",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": true,
-        "reason": "References `status`, which a1dbe8e removed or renamed"
-      },
-      {
-        "scenario": "S08",
-        "description": "Rename status → orderStatus in the ORDERS response (same field name exists in payments)",
-        "record": "R7",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S09",
-        "description": "Move the payment endpoint from /api/v1 to /api/v2",
-        "record": "R5",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S09",
-        "description": "Move the payment endpoint from /api/v1 to /api/v2",
-        "record": "R1",
-        "truth": "invalidated",
-        "markedStale": true,
-        "flagged": true,
-        "reason": "3332990 removed or renamed `/api/v1/payments` in src/routes/payments.js"
-      },
-      {
-        "scenario": "S09",
-        "description": "Move the payment endpoint from /api/v1 to /api/v2",
-        "record": "R2",
-        "truth": "invalidated",
-        "markedStale": true,
-        "flagged": true,
-        "reason": "3332990 removed or renamed `/api/v1/payments` in src/routes/payments.js"
-      },
-      {
-        "scenario": "S09",
-        "description": "Move the payment endpoint from /api/v1 to /api/v2",
-        "record": "R3",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S09",
-        "description": "Move the payment endpoint from /api/v1 to /api/v2",
-        "record": "R4",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S09",
-        "description": "Move the payment endpoint from /api/v1 to /api/v2",
-        "record": "R6",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S09",
-        "description": "Move the payment endpoint from /api/v1 to /api/v2",
-        "record": "R7",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S10",
-        "description": "Migration renames orders.total → total_paise",
-        "record": "R5",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S10",
-        "description": "Migration renames orders.total → total_paise",
-        "record": "R1",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S10",
-        "description": "Migration renames orders.total → total_paise",
-        "record": "R2",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S10",
-        "description": "Migration renames orders.total → total_paise",
-        "record": "R3",
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
         "truth": "review",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S10",
-        "description": "Migration renames orders.total → total_paise",
-        "record": "R4",
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S10",
-        "description": "Migration renames orders.total → total_paise",
-        "record": "R6",
-        "truth": "invalidated",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S10",
-        "description": "Migration renames orders.total → total_paise",
-        "record": "R7",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S11",
-        "description": "Change only a test file",
-        "record": "R5",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S11",
-        "description": "Change only a test file",
-        "record": "R1",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S11",
-        "description": "Change only a test file",
-        "record": "R2",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S11",
-        "description": "Change only a test file",
-        "record": "R3",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S11",
-        "description": "Change only a test file",
-        "record": "R4",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S11",
-        "description": "Change only a test file",
-        "record": "R6",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S11",
-        "description": "Change only a test file",
-        "record": "R7",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S12",
-        "description": "Reformat the payments route (whitespace only)",
-        "record": "R5",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S12",
-        "description": "Reformat the payments route (whitespace only)",
-        "record": "R1",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S12",
-        "description": "Reformat the payments route (whitespace only)",
-        "record": "R2",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S12",
-        "description": "Reformat the payments route (whitespace only)",
-        "record": "R3",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S12",
-        "description": "Reformat the payments route (whitespace only)",
-        "record": "R4",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S12",
-        "description": "Reformat the payments route (whitespace only)",
-        "record": "R6",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S12",
-        "description": "Reformat the payments route (whitespace only)",
-        "record": "R7",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S13",
-        "description": "Delete the checkout component",
-        "record": "R5",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S13",
-        "description": "Delete the checkout component",
-        "record": "R1",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S13",
-        "description": "Delete the checkout component",
-        "record": "R2",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S13",
-        "description": "Delete the checkout component",
-        "record": "R3",
-        "truth": "unaffected",
-        "markedStale": false,
-        "flagged": false,
-        "reason": null
-      },
-      {
-        "scenario": "S13",
-        "description": "Delete the checkout component",
-        "record": "R4",
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "6b98a18 removed or renamed `Paid` in web/components/Checkout.jsx"
+        "reason": "376fcf8 removed or renamed `amountCents` in src/types/api.ts"
       },
       {
-        "scenario": "S13",
-        "description": "Delete the checkout component",
-        "record": "R6",
+        "scenario": "HS06",
+        "description": "Rename Invoice.amountCents → totalCents in the shared types file only",
+        "record": "H10",
+        "name": "Project header component (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S13",
-        "description": "Delete the checkout component",
-        "record": "R7",
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S14",
-        "description": "Rename payments.js → payments.routes.js (content unchanged)",
-        "record": "R5",
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "e658242 removed or renamed `amount_cents` in db/migrations/002_rename_amount.sql; check whether this still holds"
+      },
+      {
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
         "truth": "review",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S14",
-        "description": "Rename payments.js → payments.routes.js (content unchanged)",
-        "record": "R1",
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "e658242 removed or renamed `amount_cents` in db/migrations/002_rename_amount.sql"
+      },
+      {
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS07",
+        "description": "Migration renames invoices.amount_cents → amount_minor",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "a85c34f changed API/database file(s) this record references: db/migrations/002_drop_due_date.sql"
+      },
+      {
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H1",
+        "name": "Create invoice (contract)",
         "truth": "review",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S14",
-        "description": "Rename payments.js → payments.routes.js (content unchanged)",
-        "record": "R2",
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
         "truth": "review",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S14",
-        "description": "Rename payments.js → payments.routes.js (content unchanged)",
-        "record": "R3",
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H3",
+        "name": "Get project (contract)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S14",
-        "description": "Rename payments.js → payments.routes.js (content unchanged)",
-        "record": "R4",
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H4",
+        "name": "Update current user (contract)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S14",
-        "description": "Rename payments.js → payments.routes.js (content unchanged)",
-        "record": "R6",
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
         "reason": null
       },
       {
-        "scenario": "S14",
-        "description": "Rename payments.js → payments.routes.js (content unchanged)",
-        "record": "R7",
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "a85c34f removed or renamed `due_date` in db/migrations/002_drop_due_date.sql"
+      },
+      {
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS08",
+        "description": "Migration drops invoices.due_date",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "5c080bb changed API/database file(s) this record references: db/migrations/002_add_currency.sql"
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS09",
+        "description": "Migration adds invoices.currency with a default (non-breaking)",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "5294463 removed or renamed `/api/invoices` in src/routes/invoices.ts"
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "5294463 removed or renamed `/api/invoices` in src/routes/invoices.ts"
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "Linked to a record that 5294463 may have invalidated"
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS10",
+        "description": "Move create-invoice from POST /api/invoices to POST /api/v2/invoices (GET unchanged)",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "invalidated",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS11",
+        "description": "Change update-user from PATCH to PUT /api/users/me",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "invalidated",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS12",
+        "description": "Create-invoice validation error returns 400 instead of 422",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "review",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "f706116 moved src/routes/projects.js → src/routes/projects.routes.js; update the file references"
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS13",
+        "description": "Rename projects.js → projects.routes.js (content unchanged)",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS14",
+        "description": "Delete the ProjectHeader component",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "5ac555a removed or renamed `project` in web/components/ProjectHeader.tsx"
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS15",
+        "description": "Rename local variable created → inserted in the create-invoice handler (response unchanged)",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS16",
+        "description": "Extract an invoiceMetadata() helper in the Stripe client (still Stripe, same behaviour)",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS17",
+        "description": "Reformat projects.js (4-space indent) and add a header comment",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS18",
+        "description": "Tests and docs only: add an invoice validation test and a README section",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "invalidated",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS19",
+        "description": "Switch billing provider from Stripe to Paddle (client, config, env, dependency)",
+        "record": "H10",
+        "name": "Project header component (implementation)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H6",
+        "name": "Stripe is the billing provider (decision)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H8",
+        "name": "Money is integer cents (convention)",
+        "truth": "invalidated",
+        "markedStale": false,
+        "flagged": true,
+        "reason": "942b6b5 removed or renamed `amount_cents`, `amountCents` in src/types/api.ts, db/migrations/002_amount_minor.sql; check whether this still holds"
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H1",
+        "name": "Create invoice (contract)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "942b6b5 removed or renamed `amountCents` in src/routes/invoices.ts"
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H2",
+        "name": "Invoice creation handler (implementation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "942b6b5 removed or renamed `amountCents` in src/routes/invoices.ts"
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H3",
+        "name": "Get project (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H4",
+        "name": "Update current user (contract)",
+        "truth": "unaffected",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H5",
+        "name": "Invoice row component (implementation)",
+        "truth": "invalidated",
+        "markedStale": false,
+        "flagged": false,
+        "reason": null
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H7",
+        "name": "Invoices table schema (observation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "942b6b5 removed or renamed `amount_cents` in db/migrations/002_amount_minor.sql"
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H9",
+        "name": "Shared API types module (implementation)",
+        "truth": "invalidated",
+        "markedStale": true,
+        "flagged": true,
+        "reason": "942b6b5 removed or renamed `amountCents` in src/types/api.ts"
+      },
+      {
+        "scenario": "HS20",
+        "description": "Multi-file: rename amountCents → amountMinor in types, route and UI, plus migration amount_cents → amount_minor",
+        "record": "H10",
+        "name": "Project header component (implementation)",
         "truth": "unaffected",
         "markedStale": false,
         "flagged": false,
@@ -1333,6 +3448,657 @@
           "precision": 0
         }
       ]
+    },
+    "get_project_context_ms": {
+      "p50": 26.8,
+      "max": 36.2
+    }
+  },
+  "retrieval_scale": {
+    "records": 2021,
+    "queries": 12,
+    "summary": {
+      "devmemory": {
+        "mean_coverage": 0.764,
+        "mean_precision": 0.229,
+        "full_coverage_queries": 7,
+        "mean_returned": 10.083
+      },
+      "fulltext_search": {
+        "mean_coverage": 0.333,
+        "mean_precision": 0.144,
+        "full_coverage_queries": 3,
+        "mean_returned": 9.75
+      },
+      "recency": {
+        "mean_coverage": 0,
+        "mean_precision": 0,
+        "full_coverage_queries": 0,
+        "mean_returned": 10.083
+      }
+    },
+    "per_query": {
+      "devmemory": [
+        {
+          "query": "R1",
+          "returned": [
+            "D6",
+            "D3",
+            "D4",
+            "D5",
+            "D7",
+            "C1",
+            "C3",
+            "other:aeefeb",
+            "I1",
+            "I2",
+            "O2",
+            "other:14378e",
+            "other:c1a2d1",
+            "other:f79463",
+            "other:d61e3e",
+            "other:e05a60",
+            "Q1",
+            "T2"
+          ],
+          "coverage": 0.6666666666666666,
+          "precision": 0.2222222222222222
+        },
+        {
+          "query": "R2",
+          "returned": [
+            "D4",
+            "D8",
+            "I1",
+            "T1",
+            "other:adf715",
+            "other:0cef36"
+          ],
+          "coverage": 0.5,
+          "precision": 0.5
+        },
+        {
+          "query": "R3",
+          "returned": [
+            "D7",
+            "D1",
+            "D8",
+            "D5",
+            "C1",
+            "C2",
+            "I1",
+            "O2",
+            "O3",
+            "Q1",
+            "other:adf715",
+            "other:0cef36",
+            "B1",
+            "T2"
+          ],
+          "coverage": 1,
+          "precision": 0.21428571428571427
+        },
+        {
+          "query": "R4",
+          "returned": [
+            "D6",
+            "C3",
+            "Q1",
+            "other:ce77d9",
+            "other:adf715",
+            "T2"
+          ],
+          "coverage": 1,
+          "precision": 0.5
+        },
+        {
+          "query": "R5",
+          "returned": [
+            "D3",
+            "D5",
+            "D7",
+            "I3",
+            "other:adf715",
+            "other:0cef36",
+            "T2"
+          ],
+          "coverage": 0.5,
+          "precision": 0.14285714285714285
+        },
+        {
+          "query": "R6",
+          "returned": [
+            "D8",
+            "D7",
+            "D5",
+            "C2",
+            "C1",
+            "O3",
+            "I1",
+            "T1",
+            "other:adf715",
+            "B1",
+            "T2"
+          ],
+          "coverage": 1,
+          "precision": 0.2727272727272727
+        },
+        {
+          "query": "R7",
+          "returned": [
+            "D7",
+            "D8",
+            "D5",
+            "C1",
+            "C3",
+            "C2",
+            "O2",
+            "I1",
+            "Q1",
+            "other:adf715",
+            "other:0cef36",
+            "T2"
+          ],
+          "coverage": 1,
+          "precision": 0.25
+        },
+        {
+          "query": "R8",
+          "returned": [
+            "D8",
+            "O3",
+            "other:adf715",
+            "other:0cef36",
+            "other:3e5e5e",
+            "B1"
+          ],
+          "coverage": 1,
+          "precision": 0.16666666666666666
+        },
+        {
+          "query": "R9",
+          "returned": [
+            "D7",
+            "D3",
+            "D8",
+            "C1",
+            "C2",
+            "T1",
+            "Q1",
+            "other:e99d96",
+            "other:baff19",
+            "B1"
+          ],
+          "coverage": 1,
+          "precision": 0.1
+        },
+        {
+          "query": "R10",
+          "returned": [
+            "D4",
+            "other:5f906a",
+            "other:2d1d40",
+            "other:95581f",
+            "other:9a5f66",
+            "other:56a79d",
+            "other:8cd986",
+            "other:7e87ff",
+            "I1",
+            "T1",
+            "other:adf715",
+            "other:0cef36",
+            "other:3e5e5e"
+          ],
+          "coverage": 0.5,
+          "precision": 0.15384615384615385
+        },
+        {
+          "query": "R11",
+          "returned": [
+            "D5",
+            "D7",
+            "D8",
+            "C1",
+            "C2",
+            "I1",
+            "other:adf715",
+            "other:0cef36",
+            "T2"
+          ],
+          "coverage": 1,
+          "precision": 0.2222222222222222
+        },
+        {
+          "query": "R12",
+          "returned": [
+            "D8",
+            "D7",
+            "C1",
+            "C2",
+            "Q1",
+            "other:adf715",
+            "other:0cef36",
+            "other:3e5e5e",
+            "B1"
+          ],
+          "coverage": 0,
+          "precision": 0
+        }
+      ],
+      "fulltext_search": [
+        {
+          "query": "R1",
+          "returned": [
+            "other:e8e0b8",
+            "other:f45032",
+            "other:9fe147",
+            "other:7de27f",
+            "other:40750f",
+            "other:b2b2a0",
+            "other:c77ec1",
+            "other:c8a919",
+            "other:cda0e0",
+            "other:aff817",
+            "other:f993fc",
+            "other:34a1ea",
+            "other:0337df",
+            "other:e05a60",
+            "other:d61e3e",
+            "other:f79463",
+            "other:c1a2d1",
+            "other:14378e"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R2",
+          "returned": [
+            "T1",
+            "D4",
+            "O1",
+            "I3",
+            "D8"
+          ],
+          "coverage": 0.5,
+          "precision": 0.6
+        },
+        {
+          "query": "R3",
+          "returned": [
+            "other:6ee8ea",
+            "other:4fdea2",
+            "other:36e135",
+            "other:c14944",
+            "other:cdf1c6",
+            "other:999cfd",
+            "other:37143f",
+            "other:8c8704",
+            "other:f85261",
+            "other:04210f",
+            "other:c07a55",
+            "other:f9f84a",
+            "other:f94445",
+            "other:c5d51e"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R4",
+          "returned": [
+            "D6",
+            "Q1",
+            "C3",
+            "I2",
+            "O2",
+            "other:7c7242"
+          ],
+          "coverage": 1,
+          "precision": 0.5
+        },
+        {
+          "query": "R5",
+          "returned": [
+            "T2",
+            "D3",
+            "I3",
+            "D7",
+            "D5",
+            "other:1695ba",
+            "other:aac78d"
+          ],
+          "coverage": 0.5,
+          "precision": 0.14285714285714285
+        },
+        {
+          "query": "R6",
+          "returned": [
+            "C2",
+            "other:8b0bb7",
+            "D7",
+            "D5",
+            "other:aa8e6d",
+            "other:597640",
+            "other:fc7831",
+            "other:7ffb02",
+            "other:4f3cbb",
+            "other:fdbfb5",
+            "other:92306f"
+          ],
+          "coverage": 0,
+          "precision": 0.09090909090909091
+        },
+        {
+          "query": "R7",
+          "returned": [
+            "O2",
+            "D7",
+            "C3",
+            "C1",
+            "D5",
+            "C2",
+            "I2",
+            "Q1",
+            "T2",
+            "I1",
+            "D6",
+            "D4"
+          ],
+          "coverage": 1,
+          "precision": 0.16666666666666666
+        },
+        {
+          "query": "R8",
+          "returned": [
+            "other:e61d06",
+            "other:3adf9c",
+            "other:3059e3",
+            "other:1d3186",
+            "other:a564d0",
+            "other:dd5026"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R9",
+          "returned": [
+            "D2",
+            "other:5b7090",
+            "other:8a8698",
+            "other:8c18c1",
+            "other:5e48f9",
+            "D3",
+            "other:3c5935",
+            "other:e77525",
+            "other:432e02",
+            "other:b9aee9"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R10",
+          "returned": [
+            "other:978171",
+            "other:7da3fc",
+            "other:b56578",
+            "other:cc10e9",
+            "other:5466a6",
+            "other:cdf1c6",
+            "other:7c7242",
+            "other:46c5c1",
+            "other:32eaed",
+            "other:d5cb02",
+            "other:13f978",
+            "other:6ee8ea",
+            "other:a3eca9"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R11",
+          "returned": [
+            "D7",
+            "D5",
+            "C1",
+            "C2",
+            "I1",
+            "D8",
+            "O3",
+            "O2",
+            "T2"
+          ],
+          "coverage": 1,
+          "precision": 0.2222222222222222
+        },
+        {
+          "query": "R12",
+          "returned": [
+            "D7",
+            "Q1",
+            "B1",
+            "C2",
+            "C1",
+            "D8"
+          ],
+          "coverage": 0,
+          "precision": 0
+        }
+      ],
+      "recency": [
+        {
+          "query": "R1",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994",
+            "noise:1993",
+            "noise:1992",
+            "noise:1991",
+            "noise:1990",
+            "noise:1989",
+            "noise:1988",
+            "noise:1987",
+            "noise:1986",
+            "noise:1985",
+            "noise:1984",
+            "noise:1983",
+            "noise:1982"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R2",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R3",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994",
+            "noise:1993",
+            "noise:1992",
+            "noise:1991",
+            "noise:1990",
+            "noise:1989",
+            "noise:1988",
+            "noise:1987",
+            "noise:1986"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R4",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R5",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994",
+            "noise:1993"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R6",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994",
+            "noise:1993",
+            "noise:1992",
+            "noise:1991",
+            "noise:1990",
+            "noise:1989"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R7",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994",
+            "noise:1993",
+            "noise:1992",
+            "noise:1991",
+            "noise:1990",
+            "noise:1989",
+            "noise:1988"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R8",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R9",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994",
+            "noise:1993",
+            "noise:1992",
+            "noise:1991",
+            "noise:1990"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R10",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994",
+            "noise:1993",
+            "noise:1992",
+            "noise:1991",
+            "noise:1990",
+            "noise:1989",
+            "noise:1988",
+            "noise:1987"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R11",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994",
+            "noise:1993",
+            "noise:1992",
+            "noise:1991"
+          ],
+          "coverage": 0,
+          "precision": 0
+        },
+        {
+          "query": "R12",
+          "returned": [
+            "noise:1999",
+            "noise:1998",
+            "noise:1997",
+            "noise:1996",
+            "noise:1995",
+            "noise:1994",
+            "noise:1993",
+            "noise:1992",
+            "noise:1991"
+          ],
+          "coverage": 0,
+          "precision": 0
+        }
+      ]
+    },
+    "get_project_context_ms": {
+      "p50": 168.2,
+      "max": 227.6
     }
   },
   "retrieval_heldout": {
@@ -1886,6 +4652,10 @@
           "precision": 0.1111111111111111
         }
       ]
+    },
+    "get_project_context_ms": {
+      "p50": 27.5,
+      "max": 33
     }
   },
   "isolation": {
@@ -2027,17 +4797,17 @@
     "blackboard_entries": 30,
     "blackboard_duplicate_labels": 0,
     "sync_reliability_after_recovery": 1,
-    "mean_ms_per_record_before_outage": 392.1
+    "mean_ms_per_record_before_outage": 1265.1
   },
   "latency": {
     "samples": 50,
     "get_project_context_ms": {
-      "p50": 25.8,
-      "p95": 37
+      "p50": 58.9,
+      "p95": 132.5
     },
     "search_project_memory_ms": {
-      "p50": 16.6,
-      "p95": 20.4
+      "p50": 35,
+      "p95": 74.4
     },
     "note": "In-process API, local PostgreSQL 16 in Docker, MCP over HTTP on loopback."
   }

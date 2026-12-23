@@ -6,6 +6,7 @@ import { pgArray } from "./sql.js";
 import type { Actor } from "./actor.js";
 import { audit } from "./audit.js";
 import { queryTerms, STATUS_WEIGHT, type KnowledgeRow } from "./knowledge.js";
+import { rerankPackage, type ContextReranker } from "./rerank.js";
 
 const SECTION_OF: Record<string, keyof Pick<ContextPackage, "architecture" | "decisions" | "contracts" | "modules" | "open_tasks" | "known_issues">> = {
   architecture: "architecture",
@@ -27,6 +28,13 @@ const SECTION_OF: Record<string, keyof Pick<ContextPackage, "architecture" | "de
 
 /** A matched fact is kept only if it scores at least this fraction of the best match. */
 const RELATIVE_CUTOFF = 0.35;
+/** Up to this many project-wide rules, all are included in every package. */
+const GLOBAL_RULES_MAX = 12;
+/** Beyond that, only rules sharing words with the task (or pinned) are included, at most this many. */
+const GLOBAL_RULES_WHEN_CROWDED = 8;
+const GLOBAL_RULES_SCAN = 300;
+const URGENT_MAX = 3;
+const URGENT_SCAN = 100;
 /** Share of a matched record's relevance that passes to a record it is explicitly linked to. */
 const LINK_DECAY = 0.6;
 
@@ -170,8 +178,11 @@ export async function buildContextInTx(tx: Tx, projectId: string, req: ContextRe
     .limit(8);
   add(overviewRows.map((k) => ({ k, rank: 0 })));
   // Project-wide rules: decisions and conventions with no module or file scope apply to every
-  // task, so they are candidates even when the task shares no words with them.
-  const globalRuleRows = await tx
+  // task, so they are candidates even when the task shares no words with them. A large project can
+  // have more of them than a package should carry; then the ones that share words with the task win,
+  // not the newest (newest-first let unrelated recent rules push out the ones a task needs).
+  const textMatchOf = (id: string) => candidates.get(id)?.rank ?? 0;
+  const allGlobalRules = await tx
     .select()
     .from(knowledgeItems)
     .where(
@@ -184,12 +195,20 @@ export async function buildContextInTx(tx: Tx, projectId: string, req: ContextRe
       ),
     )
     .orderBy(desc(knowledgeItems.updatedAt))
-    .limit(12);
-  add(globalRuleRows.map((k) => ({ k, rank: 0 })));
+    .limit(GLOBAL_RULES_SCAN);
+  const globalRuleRows =
+    allGlobalRules.length <= GLOBAL_RULES_MAX
+      ? allGlobalRules
+      : allGlobalRules
+          .filter((k) => k.pinned || textMatchOf(k.id) > 0)
+          .sort((a, b) => Number(b.pinned) - Number(a.pinned) || textMatchOf(b.id) - textMatchOf(a.id))
+          .slice(0, GLOBAL_RULES_WHEN_CROWDED);
+  add(globalRuleRows.map((k) => ({ k, rank: textMatchOf(k.id) })));
   // Open work (PRD FR-07): items that match the task arrive through the text, file and module
   // queries above. Unrelated open items are added only when high or critical priority, at most 3,
-  // so urgent work stays visible without crowding out what the task needs.
-  const urgentRows = await tx
+  // so urgent work stays visible without crowding out what the task needs. When there are more
+  // urgent items than that, the ones that share words with the task go first.
+  const allUrgent = await tx
     .select()
     .from(knowledgeItems)
     .where(
@@ -202,8 +221,9 @@ export async function buildContextInTx(tx: Tx, projectId: string, req: ContextRe
       ),
     )
     .orderBy(desc(knowledgeItems.updatedAt))
-    .limit(3);
-  add(urgentRows.map((k) => ({ k, rank: 0 })));
+    .limit(URGENT_SCAN);
+  const urgentRows = [...allUrgent].sort((a, b) => textMatchOf(b.id) - textMatchOf(a.id)).slice(0, URGENT_MAX);
+  add(urgentRows.map((k) => ({ k, rank: textMatchOf(k.id) })));
 
   // Follow explicit relations from the best-matched records: a contract the task matches pulls in
   // the decision it was linked to, even when that decision shares no specific word with the task.
@@ -331,12 +351,21 @@ export async function buildContextInTx(tx: Tx, projectId: string, req: ContextRe
   return pkg;
 }
 
-export async function getProjectContext(dbs: Databases, actor: Actor, projectId: string, req: ContextRequest): Promise<ContextPackage> {
-  return withTenant(dbs.app, actor.organizationId, async (tx) => {
+export interface ContextOptions {
+  /** Optional language-model re-ranker (rerank.ts). It runs after the read transaction has ended. */
+  reranker?: ContextReranker;
+}
+
+export async function getProjectContext(dbs: Databases, actor: Actor, projectId: string, req: ContextRequest, opts: ContextOptions = {}): Promise<ContextPackage> {
+  const built = await withTenant(dbs.app, actor.organizationId, async (tx) => {
     await requireProject(dbs, tx, actor, projectId, "knowledge.read");
-    const pkg = await buildContextInTx(tx, projectId, req);
-    const count = pkg.overview.length + pkg.architecture.length + pkg.decisions.length + pkg.contracts.length + pkg.modules.length + pkg.open_tasks.length + pkg.known_issues.length;
-    await audit(tx, actor, { action: "context.retrieve", projectId, targetType: "project", targetId: projectId, metadata: { facts: count, warnings: pkg.warnings.length, truncated: pkg.truncated, purpose: req.purpose } });
-    return pkg;
+    return buildContextInTx(tx, projectId, req);
   });
+  const reranked = opts.reranker ? await rerankPackage(built, opts.reranker) : null;
+  const pkg = reranked?.pkg ?? built;
+  const count = pkg.overview.length + pkg.architecture.length + pkg.decisions.length + pkg.contracts.length + pkg.modules.length + pkg.open_tasks.length + pkg.known_issues.length;
+  await withTenant(dbs.app, actor.organizationId, (tx) =>
+    audit(tx, actor, { action: "context.retrieve", projectId, targetType: "project", targetId: projectId, metadata: { facts: count, warnings: pkg.warnings.length, truncated: pkg.truncated, purpose: req.purpose, ...(reranked ? { rerank: reranked.status, rerank_dropped: reranked.dropped, rerank_ms: reranked.ms } : {}) } }),
+  );
+  return pkg;
 }

@@ -88,6 +88,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { registerMcpRoutes } from "./mcp.js";
+import type { ContextReranker } from "@devmemory/core";
 import { registerOAuthRoutes } from "./oauth.js";
 
 export interface ApiConfig {
@@ -113,6 +114,8 @@ export interface ApiConfig {
   /** Tests only: replaces the SSRF-guarded fetch of OAuth Client ID Metadata Documents. */
   fetchClientMetadata?: (url: string) => Promise<unknown>;
   logLevel?: string;
+  /** Optional language-model re-ranking of context packages (DEVMEMORY_CONTEXT_RERANK). */
+  contextReranker?: ContextReranker;
 }
 
 export const SESSION_COOKIE = "dm_session";
@@ -278,7 +281,7 @@ export async function buildServer(dbs: Databases, cfg: ApiConfig) {
   app.post("/api/orgs/:orgId/projects/:pid/conflicts", async (req) =>
     reportConflict(dbs, await orgActor(req), P(req).pid!, z.object({ knowledge_ids: z.array(z.string().uuid()).min(1).max(5), explanation: z.string().min(5).max(1_000) }).parse(req.body)),
   );
-  app.post("/api/orgs/:orgId/projects/:pid/context", async (req) => getProjectContext(dbs, await orgActor(req), P(req).pid!, contextRequestSchema.parse(req.body)));
+  app.post("/api/orgs/:orgId/projects/:pid/context", async (req) => getProjectContext(dbs, await orgActor(req), P(req).pid!, contextRequestSchema.parse(req.body), { reranker: cfg.contextReranker }));
 
   // ── change intelligence ──
   app.get("/api/orgs/:orgId/projects/:pid/changes", async (req) => listChangeEvents(dbs, await orgActor(req), P(req).pid!));
@@ -365,6 +368,6 @@ export async function buildServer(dbs: Databases, cfg: ApiConfig) {
 
   const oauth = oauthConfig(cfg.publicApiUrl, cfg.webOrigin, cfg.fetchClientMetadata);
   registerOAuthRoutes(app, dbs, oauth, requireSession);
-  registerMcpRoutes(app, dbs, oauth);
+  registerMcpRoutes(app, dbs, oauth, { reranker: cfg.contextReranker });
   return app;
 }

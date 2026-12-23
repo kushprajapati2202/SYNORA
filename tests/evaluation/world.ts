@@ -20,9 +20,9 @@ export interface World {
   close(): Promise<void>;
 }
 
-export async function createWorld(): Promise<World> {
+export async function createWorld(opts: Parameters<typeof createHarness>[0] = {}): Promise<World> {
   await setupTestDb();
-  const h = await createHarness();
+  const h = await createHarness(opts);
   await h.app.listen({ port: 0, host: "127.0.0.1" });
   const baseUrl = `http://127.0.0.1:${(h.app.server.address() as AddressInfo).port}`;
   const owner = await TestUser.signup(h, "owner@bench.test", "Bench Owner");

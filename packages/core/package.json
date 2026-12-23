@@ -9,10 +9,11 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@devmemory/shared": "*",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@devmemory/db": "*",
+    "@devmemory/irys-adapter": "*",
+    "@devmemory/shared": "*",
     "drizzle-orm": "^0.45.0",
-    "zod": "^4.1.0",
-    "@devmemory/irys-adapter": "*"
+    "zod": "^4.1.0"
   }
 }

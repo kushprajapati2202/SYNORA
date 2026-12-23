@@ -31,47 +31,161 @@ export interface PatchSignals {
   addedKeys: string[];
   removedRoutes: string[];
   addedRoutes: string[];
+  /** Request inputs the handler stopped reading (`req.body.amount`, `const { a } = req.query`). */
+  removedRequestFields: string[];
+  addedRequestFields: string[];
+  /** Columns and tables a migration renamed or dropped, or a schema file no longer defines. */
+  removedColumns: string[];
+  addedColumns: string[];
+  /** For every removed identifier above, the files it was removed from. */
+  origins: Record<string, string[]>;
+  /** For every added identifier above, the files it was added to. */
+  addedOrigins: Record<string, string[]>;
 }
 
 const KEY_RE = /(?:^|[\s{,(])["']?([A-Za-z_][A-Za-z0-9_]{1,60})["']?\s*[:=](?![:=])/g;
 const ROUTE_RE = /["'`](\/[A-Za-z0-9_\-/:{}.]{2,120})["'`]/g;
 const NOISE = new Set(["const", "let", "var", "return", "type", "interface", "export", "import", "default", "case", "http", "https", "true", "false", "null", "undefined", "this", "self", "async", "await", "function", "class", "new", "else", "then"]);
+/** A name that a declaration introduces is a local variable, not a field: `const payment = …`, `let x: T = …`. */
+const DECL_BEFORE = /(?:^|[^A-Za-z0-9_$.])(?:const|let|var|function|class|def|val|for\s*\(\s*(?:const|let|var))\s+$/;
+const REQUEST_MEMBER_RE = /\b(?:req|request|ctx\.request|ctx)\??\.(?:body|query|params)\??\.([A-Za-z_][A-Za-z0-9_]{0,60})\b/g;
+const REQUEST_DESTRUCTURE_RE = /\{([^{}]{1,400})\}\s*=\s*(?:await\s+)?(?:req|request|ctx\.request|ctx)\.(?:body|query|params)\b/g;
+const SQL_TYPES = "integer|int|int2|int4|int8|bigint|smallint|text|varchar|character|char|uuid|boolean|bool|timestamp|timestamptz|date|time|numeric|decimal|json|jsonb|serial|bigserial|real|double|float|money|bytea|citext|inet";
+const SQL_COLUMN_DEF_RE = new RegExp(`(?:^|[(,])\\s*"?([a-z_][a-z0-9_]{0,62})"?\\s+(?:${SQL_TYPES})\\b`, "gi");
+const SQL_KEYWORDS = new Set(["primary", "foreign", "constraint", "unique", "check", "references", "key", "index", "create", "table", "alter", "add", "drop", "column"]);
 
-function collect(lines: string[], re: RegExp): Set<string> {
+function collect(lines: string[], re: RegExp, skipDeclarations = false): Set<string> {
   const out = new Set<string>();
   for (const line of lines) {
     re.lastIndex = 0;
     let m: RegExpExecArray | null;
-    while ((m = re.exec(line))) if (!NOISE.has(m[1]!)) out.add(m[1]!);
+    while ((m = re.exec(line))) {
+      const name = m[1]!;
+      if (NOISE.has(name)) continue;
+      if (skipDeclarations && DECL_BEFORE.test(line.slice(0, m.index + m[0].indexOf(name)))) continue;
+      out.add(name);
+    }
   }
   return out;
+}
+
+function requestFields(lines: string[]): Set<string> {
+  const out = collect(lines, REQUEST_MEMBER_RE);
+  for (const line of lines) {
+    REQUEST_DESTRUCTURE_RE.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = REQUEST_DESTRUCTURE_RE.exec(line))) {
+      for (const part of m[1]!.split(",")) {
+        const name = part.trim().replace(/^\.\.\./, "").split(/[:=\s]/)[0]!;
+        if (/^[A-Za-z_][A-Za-z0-9_]{0,60}$/.test(name)) out.add(name);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Schema changes in SQL and migration code. A migration states a removal on a line it adds
+ * (`ALTER TABLE orders RENAME COLUMN total TO total_paise`), so statements are read from
+ * added lines. Column definitions are compared between removed and added lines, which
+ * catches a schema file edited in place.
+ */
+function schemaSignals(removed: string[], added: string[], isSql: boolean) {
+  const gone = new Set<string>();
+  const born = new Set<string>();
+  const all = (line: string, re: RegExp) => [...line.matchAll(re)];
+  for (const line of added) {
+    for (const m of all(line, /\brename\s+column\s+"?(\w+)"?\s+to\s+"?(\w+)"?/gi)) (gone.add(m[1]!), born.add(m[2]!));
+    for (const m of all(line, /\bdrop\s+column\s+(?:if\s+exists\s+)?"?(\w+)"?/gi)) gone.add(m[1]!);
+    for (const m of all(line, /\badd\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?"?(\w+)"?\s+(?:\w+)/gi)) if (!SQL_KEYWORDS.has(m[1]!.toLowerCase())) born.add(m[1]!);
+    for (const m of all(line, /\balter\s+table\s+(?:if\s+exists\s+)?"?(\w+)"?\s+rename\s+to\s+"?(\w+)"?/gi)) (gone.add(m[1]!), born.add(m[2]!));
+    for (const m of all(line, /\bdrop\s+table\s+(?:if\s+exists\s+)?"?(\w+)"?/gi)) gone.add(m[1]!);
+    // Knex / Sequelize / TypeORM style migrations.
+    for (const m of all(line, /\brenameColumn\(\s*(?:["'`]\w+["'`]\s*,\s*)?["'`](\w+)["'`]\s*,\s*["'`](\w+)["'`]/g)) (gone.add(m[1]!), born.add(m[2]!));
+    for (const m of all(line, /\b(?:dropColumn|removeColumn)\(\s*(?:["'`]\w+["'`]\s*,\s*)?["'`](\w+)["'`]\s*\)/g)) gone.add(m[1]!);
+  }
+  if (isSql) {
+    const before = new Set<string>();
+    const after = new Set<string>();
+    for (const line of removed) for (const m of all(line, SQL_COLUMN_DEF_RE)) if (!SQL_KEYWORDS.has(m[1]!.toLowerCase())) before.add(m[1]!);
+    for (const line of added) for (const m of all(line, SQL_COLUMN_DEF_RE)) if (!SQL_KEYWORDS.has(m[1]!.toLowerCase())) after.add(m[1]!);
+    for (const c of before) if (!after.has(c)) gone.add(c);
+    for (const c of after) if (!before.has(c)) born.add(c);
+  }
+  return { gone, born };
 }
 
 /**
  * Extract field/route names that disappeared or appeared in a diff. A key that
  * exists only on '-' lines is treated as removed or renamed, e.g.
  * `status: p.state` → `paymentStatus: p.state` yields removed=[status].
+ * Names a declaration introduces (`const payment = …`) are local variables and are ignored.
  */
 export function extractPatchSignals(files: ChangedFile[]): PatchSignals {
   const removed: string[] = [];
   const added: string[] = [];
+  const keyFiles = new Map<string, Set<string>>();
+  const addFiles = new Map<string, Set<string>>();
+  const put = (m: Map<string, Set<string>>, id: string, path: string) => {
+    if (!m.has(id)) m.set(id, new Set());
+    m.get(id)!.add(path);
+  };
+  const note = (id: string, path: string) => put(keyFiles, id, path);
+  const noteAdded = (id: string, path: string) => put(addFiles, id, path);
+  const reqRemoved = new Set<string>();
+  const reqAdded = new Set<string>();
+  const colRemoved = new Set<string>();
+  const colAdded = new Set<string>();
   for (const f of files) {
     if (!f.patch || f.binary) continue;
+    const fr: string[] = [];
+    const fa: string[] = [];
     for (const line of f.patch.split("\n")) {
       if (line.startsWith("---") || line.startsWith("+++")) continue;
-      if (line.startsWith("-")) removed.push(line.slice(1));
-      else if (line.startsWith("+")) added.push(line.slice(1));
+      if (line.startsWith("-")) fr.push(line.slice(1));
+      else if (line.startsWith("+")) fa.push(line.slice(1));
+    }
+    removed.push(...fr);
+    added.push(...fa);
+    for (const id of [...collect(fr, KEY_RE, true), ...collect(fr, ROUTE_RE)]) note(id, f.path);
+    for (const id of [...collect(fa, KEY_RE, true), ...collect(fa, ROUTE_RE)]) noteAdded(id, f.path);
+    const rq = requestFields(fr);
+    const aq = requestFields(fa);
+    for (const id of rq) if (!aq.has(id)) (reqRemoved.add(id), note(id, f.path));
+    for (const id of aq) if (!rq.has(id)) (reqAdded.add(id), noteAdded(id, f.path));
+    const category = classifyFile(f.path);
+    if (category === "db_migration" || category === "db_model") {
+      const { gone, born } = schemaSignals(fr, fa, /\.sql$/i.test(f.path) || category === "db_migration");
+      for (const c of gone) if (!born.has(c)) (colRemoved.add(c), note(c, f.path));
+      for (const c of born) if (!gone.has(c)) colAdded.add(c);
     }
   }
-  const rk = collect(removed, KEY_RE);
-  const ak = collect(added, KEY_RE);
+  const rk = collect(removed, KEY_RE, true);
+  const ak = collect(added, KEY_RE, true);
   const rr = collect(removed, ROUTE_RE);
   const ar = collect(added, ROUTE_RE);
+  const removedKeys = [...rk].filter((k) => !ak.has(k)).slice(0, 30);
+  const removedRoutes = [...rr].filter((r) => !ar.has(r)).slice(0, 20);
+  const removedRequestFields = [...reqRemoved].slice(0, 20);
+  const removedColumns = [...colRemoved].slice(0, 20);
+  const origins: Record<string, string[]> = {};
+  for (const id of [...removedKeys, ...removedRoutes, ...removedRequestFields, ...removedColumns]) origins[id] = [...(keyFiles.get(id) ?? [])];
+  const addedKeys = [...ak].filter((k) => !rk.has(k)).slice(0, 30);
+  const addedRoutes = [...ar].filter((r) => !rr.has(r)).slice(0, 20);
+  const addedRequestFields = [...reqAdded].slice(0, 20);
+  const addedOrigins: Record<string, string[]> = {};
+  for (const id of [...addedKeys, ...addedRoutes, ...addedRequestFields]) addedOrigins[id] = [...(addFiles.get(id) ?? [])];
   return {
-    removedKeys: [...rk].filter((k) => !ak.has(k)).slice(0, 30),
-    addedKeys: [...ak].filter((k) => !rk.has(k)).slice(0, 30),
-    removedRoutes: [...rr].filter((r) => !ar.has(r)).slice(0, 20),
-    addedRoutes: [...ar].filter((r) => !rr.has(r)).slice(0, 20),
+    removedKeys,
+    addedKeys,
+    removedRoutes,
+    addedRoutes,
+    removedRequestFields,
+    addedRequestFields,
+    removedColumns,
+    addedColumns: [...colAdded].slice(0, 20),
+    origins,
+    addedOrigins,
   };
 }
 

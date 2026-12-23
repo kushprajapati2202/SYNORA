@@ -137,16 +137,41 @@ reported ──verify──▶ verified ──(commit removes what it cites)─�
 - Optimistic concurrency: an update must name the expected version. Editing a verified record sends it back to `reported`.
 - Duplicates are handled two ways. An idempotency key makes retries safe. An exact title, type and content match is suppressed.
 
-## Change analysis (deterministic, no LLM)
+## Change analysis
 
-When a push or pull/merge request webhook arrives, the worker fetches the diff through the repository's provider. For a merge request without a base SHA, it compares the target branch with the head commit. Then:
+Change analysis has two stages. The first is deterministic and always runs. The second asks a language model and is off unless the operator turns it on.
 
-1. **Classify each changed file.** Categories are api_route, api_schema, db_migration, db_model, frontend, test, ci, config, docs, source and other.
-2. **Extract signals from the patch.** These are routes and object keys that were removed or added, for example `status` → `paymentStatus`.
-3. **Verify.** An agent code claim is verified when the commit changed every file it cites. Code claims are implementation, api_contract, database_model, module and test_evidence. Decisions only gain an evidence link, because a commit cannot prove a decision.
-4. **Mark stale.** Verified or reported knowledge that mentions a removed identifier in a file the commit touched becomes `stale`, with impact `possible_impact`.
-5. **Flag dependents.** Records that mention the removed identifier but are not in the changed file, and records linked through relations, get a `needs_review` impact. Their status does not change.
+### Stage 1: deterministic (no LLM)
+
+When a push or pull/merge request webhook arrives, the worker fetches the diff through the repository's provider. For a merge request without a base SHA, it compares the target branch with the head commit. Code: `packages/core/src/analysis.ts` and `processChangeEvent` in `changes.ts`.
+
+1. **Classify each changed file.** Categories are api_route, api_schema, db_migration, db_model, frontend, test, ci, config, docs, source and other. Each category belongs to a layer: API, database, frontend or other.
+2. **Extract signals from the patch**, each with the files it came from:
+   - object keys and routes that were removed or added, for example `status` → `paymentStatus`. Names a declaration introduces (`const payment = …`) are local variables and are ignored;
+   - request inputs the handler stopped reading: `req.body.amount`, or `const { a, b } = req.body` (also `query` and `params`);
+   - schema changes: `RENAME COLUMN`, `DROP COLUMN`, `ADD COLUMN`, renamed and dropped tables, knex-style `renameColumn` / `dropColumn`, and column definitions edited in place in a `.sql` file.
+3. **Judge each record that cites a changed file**, using only signals from the files it cites:
+   - It mentions a removed key, route or column → `stale` (impact `possible_impact`). A removed request input marks an `api_contract` stale only when the contract lists it in `request_fields`; other mentions of the word go to review.
+   - Decisions, conventions, architecture notes, tasks, questions and risks are never marked stale automatically: a matching word in a diff cannot show that a decision was abandoned. They get `needs_review`.
+   - A cited file was moved or renamed → `needs_review` with the new path. A move is not evidence that the code changed, so it never verifies a record.
+   - Every file a code claim cites was deleted → `stale`.
+   - An `api_contract` whose endpoint file gained fields it does not list → `needs_review`.
+   - Otherwise, as before: an agent code claim is verified when the commit changed every file it cites; decisions only gain an evidence link.
+4. **Flag dependents** that mention a removed key or column but do not cite a changed file. Common names such as `status` exist in many modules, so a record qualifies only when (a) it belongs to a module the change touched (from the changed paths and the modules of the records that cite them) and (b) its layer can see the change. Data flows database → API → frontend: an API rename does not change a table, and a column rename reaches UI code only through an API, which is analysed on its own. Removed routes are specific and match on their own.
+5. **Flag linked records.** Records linked by `depends_on`, `implements` or `relates_to` to a record that just went stale get `needs_review`.
 6. **Limit authority.** Only pushes to the default branch can mark records stale. Pull requests and other branches are recorded as context only.
+
+### Stage 2: semantic review (optional)
+
+Regex cannot see that a route changed from PATCH to PUT, that a status code changed, or that a vendor was swapped. With `DEVMEMORY_SEMANTIC_REVIEW` set, the worker enqueues a `repo.semantic_review` job after each default-branch analysis. Code: `packages/core/src/semantic-stage.ts`; the Claude client is in `claude.ts`.
+
+- **Separate job.** The model call runs after the deterministic result has committed, holds no transaction open, and is retried on its own. If the model is down, stage 1's result stands.
+- **What the model sees.** The diff and up to 40 candidate records: those citing a changed file, those stage 1 flagged, those sharing domain words with the change, and records linked to them. Docs-only and test-only changes are skipped without a call. Record text and diffs are fenced as untrusted data.
+- **What it may do.**
+  - `advisory` (recommended): the model can only add a `needs_review` impact (kind `semantic`) for a record stage 1 did not flag. It never marks a record stale.
+  - `assertive`: as advisory, and an `invalidated` verdict with confidence ≥ 0.8 on a code record also marks it stale. Decisions are still only sent for review.
+  - In both modes, the model never clears a stage 1 flag. When it confidently disagrees with one, its opinion is added to the record as a note for the reviewer.
+- **Privacy.** When on, diffs and record text are sent to the Anthropic API. It is off by default.
 
 Reviewers resolve each impact in the dashboard as confirmed impact, no impact or resolved. Choosing *no impact* restores the status the record had before it went stale. A confirmed record is then edited or archived.
 
@@ -184,8 +209,8 @@ If Irys is down, `irys.sync` jobs retry with exponential backoff and jitter, the
 | PRD | MVP | Why |
 |---|---|---|
 | Redis + BullMQ queue | Transactional outbox in PostgreSQL | Jobs commit atomically with the change that causes them, and there is one less service to run. Throughput is far beyond what the MVP needs |
-| Vector / semantic retrieval | PostgreSQL full-text search plus deterministic ranking: type, status, file overlap, module, recency | Explainable and testable, with no embedding provider. The ranking function is the only place to change when embeddings are added |
-| LLM-assisted impact analysis | Deterministic diff signals | Results are reproducible and nothing is sent to a third party. An LLM pass can be added later as an extra signal |
+| Vector / semantic retrieval | PostgreSQL full-text search plus deterministic ranking: type, status, file overlap, module, recency. An optional language-model re-ranker (`DEVMEMORY_CONTEXT_RERANK`, `rerank.ts`) can drop matched facts that are unrelated to the task; it never drops the overview, project-wide rules or urgent work, and on timeout the package is returned unranked | Explainable and testable, with no embedding provider. Embeddings are not built yet (see Known gaps) |
+| LLM-assisted impact analysis | Deterministic diff signals, plus an optional semantic review stage that by default can only add reviews | Stage 1 is reproducible and sends nothing to a third party. Stage 2 is opt-in |
 
 ## Known gaps
 
@@ -203,5 +228,6 @@ If Irys is down, `irys.sync` jobs retry with exponential backoff and jitter, the
 - **GitHub Enterprise Server** (a custom API URL) is not supported yet.
 - **Antigravity.** Its MCP configuration has not been validated.
 - **Deployment.** There are no Dockerfiles, CI workflow or production deployment yet.
-- **Benchmark.** The PRD §38 evaluation harness (task success with and without DevMemory) is not built.
+- **Embeddings.** Retrieval has no vector search. Adding it needs an embedding provider and pgvector (the PostgreSQL image would change), which is an operator decision.
+- **Semantic stage measurement.** The policy is measured by `npm run bench:semantic`, which needs a model and costs real usage; the latest numbers are in [benchmark.md](benchmark.md).
 - **Self-service.** There is no email delivery for invitations (links are copied by hand), no password reset and no SSO.

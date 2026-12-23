@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createDatabases, type Databases } from "@devmemory/db";
-import { CredentialVault, createProviderResolver, gitlabSignature, signGithubPayload } from "@devmemory/core";
+import { CredentialVault, createProviderResolver, gitlabSignature, signGithubPayload, type ContextReranker } from "@devmemory/core";
 import { InMemoryIrysAdapter } from "@devmemory/irys-adapter";
 import { sql } from "drizzle-orm";
 import { buildServer } from "../../apps/api/src/server.js";
@@ -16,7 +16,7 @@ export const WEB_ORIGIN = "http://localhost:3000";
 /** Fixed 32-byte test key (base64). Never used outside tests. */
 export const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
 
-export async function createHarness(opts: { allowLocalRepos?: boolean; encryption?: boolean; gitlabWebhookSecret?: string; gitlabAllowedHosts?: string[]; fetchImpl?: typeof fetch; publicApiUrl?: string; fetchClientMetadata?: (url: string) => Promise<unknown> } = {}) {
+export async function createHarness(opts: { allowLocalRepos?: boolean; encryption?: boolean; gitlabWebhookSecret?: string; gitlabAllowedHosts?: string[]; fetchImpl?: typeof fetch; publicApiUrl?: string; fetchClientMetadata?: (url: string) => Promise<unknown>; semantic?: WorkerDeps["semantic"]; contextReranker?: ContextReranker } = {}) {
   const dbs: Databases = createDatabases({ systemUrl: TEST_SYSTEM_URL, appUrl: TEST_APP_URL, max: 4 });
   await resetDb(dbs);
   const vault = opts.encryption === false ? null : new CredentialVault(TEST_ENCRYPTION_KEY);
@@ -32,10 +32,11 @@ export async function createHarness(opts: { allowLocalRepos?: boolean; encryptio
     gitlabAllowedHosts,
     allowLocalRepos: opts.allowLocalRepos ?? true,
     logLevel: process.env.TEST_LOG_LEVEL ?? "silent",
+    contextReranker: opts.contextReranker,
   });
   const irys = new InMemoryIrysAdapter();
   const providers = createProviderResolver({ vault, github: null, gitlabAllowedHosts, fetchImpl: opts.fetchImpl });
-  const worker: WorkerDeps = { dbs, irys, providers, maxAttempts: 3, isIrysWriter: () => true, log: (level, msg, extra) => { if (level === "error" || process.env.TEST_LOG_LEVEL) console.error(level, msg, extra); } };
+  const worker: WorkerDeps = { dbs, irys, providers, maxAttempts: 3, isIrysWriter: () => true, semantic: opts.semantic, log: (level, msg, extra) => { if (level === "error" || process.env.TEST_LOG_LEVEL) console.error(level, msg, extra); } };
   return {
     dbs,
     app,

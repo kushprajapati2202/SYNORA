@@ -207,8 +207,8 @@ The first run on the development scenario scored DevMemory at 18/24. It exposed 
 DevMemory still has weaknesses:
 
 - It costs more per task: $0.083, against $0.056 with no memory.
-- Stale detection scores 77.8% precision and 77.8% recall on 14 labelled commit scenarios.
-- On held-out retrieval, it covers 75% of required facts at 28% precision. That beats full-text search (67% / 26%), but the original ranking covered 81%.
+- Stale detection, on 20 held-out commits written by a session that never saw the detector: 100% precision and 75% recall. One in five invalidated records still reaches agents with no warning. Changes of meaning, such as PATCH → PUT, a new status code or a swapped vendor, need the optional semantic review stage, which has not been measured yet.
+- On held-out retrieval, it covers 75% of required facts at 28% precision. That beats full-text search (67% / 26%), but the original ranking covered 81%. Inside 2,000 unrelated records it keeps 76% coverage, but precision drops to 23%.
 
 Methodology, every fix, failures, scoring corrections and raw transcripts: [docs/benchmark.md](docs/benchmark.md). To re-run: `npm run bench:system` (free, deterministic) or `npm run bench:agent -- --scenario heldout` (uses Claude Code).
 

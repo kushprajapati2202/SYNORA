@@ -1,14 +1,18 @@
 import {
   claimJobs,
   completeJob,
+  enqueue,
   failJob,
   processChangeEvent,
+  processSemanticReview,
   recordIrysFailure,
   scanRepository,
   syncKnowledgeToIrys,
   type OutboxEventType,
   type OutboxRow,
   type ProviderResolver,
+  type SemanticStageOptions,
+  type TextCompleter,
 } from "@devmemory/core";
 import type { Databases } from "@devmemory/db";
 import type { IrysAdapter } from "@devmemory/irys-adapter";
@@ -20,6 +24,8 @@ export interface WorkerDeps {
   maxAttempts: number;
   /** Only the elected Irys writer processes irys.* jobs (single-writer Blackboard). */
   isIrysWriter: () => boolean;
+  /** Optional language-model reviewer; when set, every analysed change also gets a semantic review job. */
+  semantic?: { completer: TextCompleter; options?: SemanticStageOptions };
   log?: (level: "info" | "warn" | "error", msg: string, extra?: Record<string, unknown>) => void;
 }
 
@@ -30,8 +36,25 @@ async function handle(deps: WorkerDeps, job: OutboxRow): Promise<unknown> {
     case "irys.sync_knowledge":
       return syncKnowledgeToIrys(deps.dbs, deps.irys, job.organizationId, p.knowledge_id!);
     case "repo.process_event":
-    case "github.process_event":
-      return processChangeEvent(deps.dbs, deps.providers, job.organizationId, p.change_event_id!);
+    case "github.process_event": {
+      const result = await processChangeEvent(deps.dbs, deps.providers, job.organizationId, p.change_event_id!);
+      if (deps.semantic) {
+        // A separate job, so the model call is retried on its own and never holds the analysis transaction.
+        await enqueue(deps.dbs.system, {
+          organizationId: job.organizationId,
+          projectId: job.projectId,
+          aggregateType: "change_event",
+          aggregateId: p.change_event_id!,
+          eventType: "repo.semantic_review",
+          payload: { change_event_id: p.change_event_id! },
+          idempotencyKey: `semantic:${p.change_event_id}`,
+        });
+      }
+      return result;
+    }
+    case "repo.semantic_review":
+      if (!deps.semantic) return { skipped: "no semantic reviewer configured" };
+      return processSemanticReview(deps.dbs, deps.providers, deps.semantic.completer, job.organizationId, p.change_event_id!, deps.semantic.options);
     case "repo.scan_repository":
     case "github.scan_repository":
       return scanRepository(deps.dbs, deps.providers, job.organizationId, p.repository_id!);
@@ -42,7 +65,7 @@ async function handle(deps: WorkerDeps, job: OutboxRow): Promise<unknown> {
 
 /** Claim and run one batch. Returns the number of jobs processed. */
 export async function runOnce(deps: WorkerDeps, batch = 10): Promise<number> {
-  const repoJobs: OutboxEventType[] = ["repo.process_event", "repo.scan_repository", "github.process_event", "github.scan_repository"];
+  const repoJobs: OutboxEventType[] = ["repo.process_event", "repo.scan_repository", "repo.semantic_review", "github.process_event", "github.scan_repository"];
   const types: OutboxEventType[] = deps.isIrysWriter() ? ["irys.sync_knowledge", ...repoJobs] : repoJobs;
   const jobs = await claimJobs(deps.dbs.system, batch, types);
   for (const job of jobs) {

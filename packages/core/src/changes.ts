@@ -33,6 +33,64 @@ import { pgArray } from "./sql.js";
 
 /** Knowledge types whose claims can be corroborated by repository evidence. */
 const CODE_CLAIM_TYPES = new Set(["implementation", "api_contract", "database_model", "module", "test_evidence"]);
+/**
+ * Knowledge that records intent rather than describing code. A commit cannot prove it
+ * (see verification below), and a matching identifier in a diff cannot disprove it
+ * either: such records are sent for review, never marked stale automatically.
+ */
+export const INTENT_TYPES: ReadonlySet<string> = new Set(["decision", "convention", "architecture", "task", "question", "risk"]);
+
+type Layer = "api" | "db" | "frontend" | "other";
+
+function layerOf(cat: FileCategory): Layer {
+  if (cat === "api_route" || cat === "api_schema") return "api";
+  if (cat === "db_migration" || cat === "db_model") return "db";
+  if (cat === "frontend") return "frontend";
+  return "other";
+}
+
+/** Layers a knowledge record is about, from its type and the files it cites. */
+export function recordLayers(type: string, filePaths: string[]): Set<Layer> {
+  const out = new Set<Layer>(filePaths.map((p) => layerOf(classifyFile(p))));
+  if (type === "api_contract") out.add("api");
+  if (type === "database_model") out.add("db");
+  return out;
+}
+
+/**
+ * Whether a change in one layer can affect a record about another without passing
+ * through a layer that is reported separately. Data flows database → API → frontend:
+ * renaming a response field does not change a table, and renaming a column reaches
+ * UI code only through an API, whose own change is analysed on its own.
+ * Unknown layers ("other", e.g. shared services) always connect.
+ */
+export function layersConnect(signal: Set<Layer>, record: Set<Layer>): boolean {
+  if (!signal.size || !record.size || signal.has("other") || record.has("other")) return true;
+  for (const s of signal)
+    for (const r of record) {
+      if (s === r) return true;
+      if (s === "db" && r === "api") return true;
+      if (s === "api" && r === "frontend") return true;
+    }
+  return false;
+}
+
+const GENERIC_TOKENS = new Set(["src", "lib", "app", "apps", "api", "route", "router", "routes", "component", "components", "web", "server", "client", "test", "tests", "spec", "migration", "migrations", "index", "packages", "package", "controller", "controllers", "service", "services", "model", "models", "handler", "handlers", "page", "pages", "view", "views", "util", "utils", "common", "shared", "core", "main", "type", "types", "schema", "schemas", "frontend", "backend", "public", "internal", "module", "modules", "rename", "create", "update", "delete", "add", "drop", "alter"]);
+
+function normToken(t: string) {
+  return t.length > 3 && t.endsWith("s") && !t.endsWith("ss") ? t.slice(0, -1) : t;
+}
+
+/** Domain words in a path or module name: `web/components/OrderSummary.jsx` → order, summary. */
+export function scopeTokens(text: string): string[] {
+  return text
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((t) => t.length >= 3 && !GENERIC_TOKENS.has(t) && !/^(jsx?|tsx?|mjs|cjs|sql|py|go|rb)$/.test(t))
+    .map(normToken)
+    .filter((t) => !GENERIC_TOKENS.has(t));
+}
 
 // ── Webhook ingestion (synchronous part: authenticate → dedupe → store → enqueue) ──
 
@@ -186,7 +244,7 @@ export function fileLink(itemPaths: string[], changed: Map<string, FileCategory>
   return { exact, dir: [...new Set(dir)] };
 }
 
-function knowledgeText(k: KnowledgeRow) {
+export function knowledgeText(k: KnowledgeRow) {
   return `${k.title}\n${k.summary}\n${JSON.stringify(k.content)}`;
 }
 
@@ -217,6 +275,33 @@ async function payloadFiles(analysis: Record<string, any>): Promise<ChangedFile[
   return [...files.values()];
 }
 
+type ChangeEventRow = typeof changeEvents.$inferSelect;
+type RepositoryRow = typeof repositories.$inferSelect;
+
+/** The files a change event touched, with patches when a provider can supply them. Patches are never stored. */
+export async function loadChangedFiles(ev: ChangeEventRow, repo: RepositoryRow, provider: ReturnType<ProviderResolver>) {
+  const prior = (ev.analysis ?? {}) as Record<string, any>;
+  let files: ChangedFile[] = [];
+  let providerName = "payload_only";
+  let providerError: string | undefined;
+  if (provider && ev.commitSha) {
+    try {
+      const baseRef = typeof prior.base_ref === "string" && isSafeRef(prior.base_ref) ? prior.base_ref : null;
+      files =
+        ev.beforeSha && !ZERO_SHA.test(ev.beforeSha)
+          ? await provider.compare(repo, ev.beforeSha, ev.commitSha)
+          : ev.eventType === "pull_request" && baseRef
+            ? await provider.compare(repo, baseRef, ev.commitSha)
+            : await provider.commit(repo, ev.commitSha);
+      providerName = provider.name;
+    } catch (e) {
+      providerError = (e as Error).message.slice(0, 300);
+    }
+  }
+  if (!files.length) files = await payloadFiles(prior);
+  return { files, providerName, providerError };
+}
+
 export async function processChangeEvent(dbs: Databases, providers: ProviderResolver, organizationId: string, changeEventId: string): Promise<AnalysisResult> {
   return withTenant(dbs.app, organizationId, async (tx) => {
     const ev = await tx.query.changeEvents.findFirst({ where: eq(changeEvents.id, changeEventId) });
@@ -233,23 +318,10 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
     }
 
     // 1. Changed files (+ patches when a provider is available; patches are never stored)
-    let files: ChangedFile[] = [];
-    let providerName = "payload_only";
-    if (provider && ev.commitSha) {
-      try {
-        const baseRef = typeof prior.base_ref === "string" && isSafeRef(prior.base_ref) ? prior.base_ref : null;
-        files =
-          ev.beforeSha && !ZERO_SHA.test(ev.beforeSha)
-            ? await provider.compare(repo, ev.beforeSha, ev.commitSha)
-            : ev.eventType === "pull_request" && baseRef
-              ? await provider.compare(repo, baseRef, ev.commitSha)
-              : await provider.commit(repo, ev.commitSha);
-        providerName = provider.name;
-      } catch (e) {
-        providerError = (e as Error).message.slice(0, 300);
-      }
-    }
-    if (!files.length) files = await payloadFiles(prior);
+    const loaded = await loadChangedFiles(ev, repo, provider);
+    const files = loaded.files;
+    const providerName = loaded.providerName;
+    providerError = providerError ?? loaded.providerError;
 
     const categories = new Map<string, FileCategory>();
     for (const f of files) {
@@ -259,9 +331,9 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
     const catCount: Partial<Record<FileCategory, number>> = {};
     for (const c of categories.values()) catCount[c] = (catCount[c] ?? 0) + 1;
     const signals = extractPatchSignals(files);
-    const removedIds = [...signals.removedKeys, ...signals.removedRoutes];
     const changeTypes = new Set<string>();
-    if (signals.removedKeys.length || signals.addedKeys.length) changeTypes.add("field_change");
+    if (signals.removedKeys.length || signals.addedKeys.length || signals.removedRequestFields.length || signals.addedRequestFields.length) changeTypes.add("field_change");
+    if (signals.removedColumns.length || signals.addedColumns.length) changeTypes.add("schema_change");
     if (signals.removedRoutes.length || signals.addedRoutes.length) changeTypes.add("route_change");
     for (const c of categories.values()) if (SENSITIVE_CATEGORIES.has(c)) changeTypes.add(c);
     if (files.some((f) => f.status === "removed")) changeTypes.add("file_removed");
@@ -272,8 +344,8 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
       files: files.length,
       categories: catCount,
       change_types: [...changeTypes],
-      removed_identifiers: signals.removedKeys,
-      added_identifiers: signals.addedKeys,
+      removed_identifiers: [...signals.removedKeys, ...signals.removedRequestFields, ...signals.removedColumns],
+      added_identifiers: [...signals.addedKeys, ...signals.addedRequestFields, ...signals.addedColumns],
       removed_routes: signals.removedRoutes,
       added_routes: signals.addedRoutes,
       verified: 0,
@@ -316,24 +388,75 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
       : [];
 
     const graceMs = 6 * 60 * 60 * 1000;
+    // A renamed file is reported under its new path; records still cite the old one.
+    const movedTo = new Map<string, string>();
+    for (const f of files) if (f.status === "renamed" && f.previousPath) movedTo.set(f.previousPath, f.path);
+    const deleted = new Set(files.filter((f) => f.status === "removed").map((f) => f.path));
+    const removedFieldIds = [...signals.removedKeys, ...signals.removedRoutes, ...signals.removedColumns];
+    const originLayers = (id: string) => new Set((signals.origins[id] ?? []).map((o) => layerOf(categories.get(o) ?? classifyFile(o))));
+    /** Identifiers removed from one of the given files (a cited directory covers the files in it). */
+    const removedFrom = (ids: string[], paths: string[]) =>
+      ids.filter((id) => (signals.origins[id] ?? []).some((o) => paths.some((p) => p === o || (p.endsWith("/") && o.startsWith(p)) || movedTo.get(p) === o)));
+    const addedIn = (paths: string[]) =>
+      [...signals.addedKeys, ...signals.addedRequestFields, ...signals.addedRoutes].filter((id) => (signals.addedOrigins[id] ?? []).some((o) => paths.some((p) => p === o || movedTo.get(p) === o)));
+    const affectedScopes = new Set(changedPaths.flatMap(scopeTokens));
+
     for (const k of linked) {
       const link = fileLink(k.filePaths, categories);
       const linkedFiles = [...link.exact, ...link.dir];
       if (!linkedFiles.length) continue;
+      if (k.module) for (const t of scopeTokens(k.module)) affectedScopes.add(t);
       const sensitive = linkedFiles.some((p) => SENSITIVE_CATEGORIES.has(categories.get(p) ?? "other"));
-      const mentions = mentionedIdentifiers(knowledgeText(k), removedIds);
+      const text = knowledgeText(k);
+      const content = (k.content ?? {}) as Record<string, unknown>;
+      const fieldMentions = mentionedIdentifiers(text, removedFrom(removedFieldIds, linkedFiles));
+      // A request input the handler stopped reading invalidates a contract that lists it as a
+      // request field. Free text that mentions the same word may describe the response instead.
+      const requestIds = removedFrom(signals.removedRequestFields, linkedFiles);
+      const listedRequest = Array.isArray(content.request_fields) ? (content.request_fields as unknown[]).map(String) : [];
+      const requestMentions = requestIds.filter((id) => listedRequest.includes(id));
+      const looseRequest = mentionedIdentifiers(text, requestIds.filter((id) => !listedRequest.includes(id) && !fieldMentions.includes(id)));
+      const invalidating = [...new Set([...fieldMentions, ...requestMentions])];
+      const intent = INTENT_TYPES.has(k.type);
+      const moved = k.filePaths.filter((p) => movedTo.has(p));
+      const allDeleted = k.filePaths.length > 0 && k.filePaths.every((p) => deleted.has(p));
       const allCited = k.filePaths.length > 0 && k.filePaths.every((p) => categories.has(p) || (p.endsWith("/") && changedPaths.some((c) => c.startsWith(p))));
       const recordedBeforeChange = k.createdAt.getTime() <= ev.occurredAt.getTime() + graceMs;
+      const listed = new Set([...listedRequest, ...(Array.isArray(content.response_fields) ? (content.response_fields as unknown[]).map(String) : [])]);
+      const unlistedAdded = k.type === "api_contract" && listed.size ? addedIn(linkedFiles).filter((id) => !id.startsWith("/") && !listed.has(id)) : [];
 
-      if (mentions.length) {
+      if (invalidating.length && !intent) {
         // Field-level evidence: the record describes something the diff removed or renamed.
-        const reason = `${shortSha} removed or renamed ${mentions.map((m) => `\`${m}\``).join(", ")} in ${linkedFiles.slice(0, 3).join(", ")}`;
-        await addImpact(k, "stale", "possible_impact", reason, 0.85, { files: linkedFiles, identifiers: mentions });
+        const reason = `${shortSha} removed or renamed ${invalidating.map((m) => `\`${m}\``).join(", ")} in ${linkedFiles.slice(0, 3).join(", ")}`;
+        await addImpact(k, "stale", "possible_impact", reason, 0.85, { files: linkedFiles, identifiers: invalidating });
         await addEvidence(k, `Possible invalidation: ${reason}`, linkedFiles[0]);
         if (authoritative && ["reported", "verified", "disputed"].includes(k.status)) {
           await transitionInTx(tx, null, k, "stale", reason);
           result.stale++;
         } else result.needs_review++;
+      } else if (invalidating.length || looseRequest.length) {
+        const ids = [...invalidating, ...looseRequest];
+        const why = intent ? "check whether this still holds" : "the record may describe it in another sense";
+        const reason = `${shortSha} removed or renamed ${ids.map((m) => `\`${m}\``).join(", ")} in ${linkedFiles.slice(0, 3).join(", ")}; ${why}`;
+        await addImpact(k, "stale", "needs_review", reason, 0.6, { files: linkedFiles, identifiers: ids });
+        result.needs_review++;
+      } else if (moved.length) {
+        // A moved file is not evidence that the code the record describes changed.
+        const reason = `${shortSha} moved ${moved.slice(0, 3).map((p) => `${p} → ${movedTo.get(p)}`).join(", ")}; update the file references`;
+        await addImpact(k, "stale", "needs_review", reason, 0.5, { files: moved, moved_to: moved.map((p) => movedTo.get(p)) });
+        result.needs_review++;
+      } else if (allDeleted && !intent && CODE_CLAIM_TYPES.has(k.type)) {
+        const reason = `${shortSha} deleted every file this record describes: ${k.filePaths.slice(0, 3).join(", ")}`;
+        await addImpact(k, "stale", "possible_impact", reason, 0.8, { files: k.filePaths });
+        await addEvidence(k, `Possible invalidation: ${reason}`, k.filePaths[0]);
+        if (authoritative && ["reported", "verified", "disputed"].includes(k.status)) {
+          await transitionInTx(tx, null, k, "stale", reason);
+          result.stale++;
+        } else result.needs_review++;
+      } else if (unlistedAdded.length) {
+        const reason = `${shortSha} added ${unlistedAdded.slice(0, 5).map((m) => `\`${m}\``).join(", ")} in ${linkedFiles.slice(0, 3).join(", ")}, which this contract does not list`;
+        await addImpact(k, "stale", "needs_review", reason, 0.55, { files: linkedFiles, identifiers: unlistedAdded });
+        result.needs_review++;
       } else if (k.status === "reported" && k.sourceType === "agent_report" && !CODE_CLAIM_TYPES.has(k.type) && link.exact.length && authoritative) {
         // Decisions, tasks and questions are not proven by code; attach evidence only.
         await addEvidence(k, `Related code changed in ${shortSha}: ${link.exact.slice(0, 3).join(", ")}`, link.exact[0]);
@@ -356,8 +479,11 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
       }
     }
 
-    // 3. Records that reference removed identifiers without file links (e.g. frontend modules)
-    const meaningful = removedIds.filter((id) => id.startsWith("/") || id.length >= 4);
+    // 3. Records that reference removed identifiers without file links (e.g. frontend modules).
+    // A common name such as `status` exists in many modules, so a record qualifies only when
+    // it belongs to a module the change touched and its layer can see the change (see layersConnect).
+    // Routes are specific enough to match on their own.
+    const meaningful = removedFieldIds.filter((id) => id.startsWith("/") || id.length >= 4);
     if (meaningful.length) {
       const tsq = buildOrTsQuery(meaningful.map((m) => m.replace(/[^A-Za-z0-9]+/g, " ")).join(" "));
       if (tsq) {
@@ -374,7 +500,10 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
           )
           .limit(40);
         for (const k of rows) {
-          const mentions = mentionedIdentifiers(knowledgeText(k), meaningful);
+          const layers = recordLayers(k.type, k.filePaths);
+          const own = [...(k.module ? scopeTokens(k.module) : []), ...k.filePaths.flatMap(scopeTokens)];
+          const inScope = !own.length || own.some((t) => affectedScopes.has(t));
+          const mentions = mentionedIdentifiers(knowledgeText(k), meaningful).filter((id) => id.startsWith("/") || (inScope && layersConnect(originLayers(id), layers)));
           if (!mentions.length) continue;
           await addImpact(k, "dependent", "needs_review", `References ${mentions.map((m) => `\`${m}\``).join(", ")}, which ${shortSha} removed or renamed`, 0.45, { identifiers: mentions });
           result.needs_review++;
@@ -390,10 +519,10 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
         .select({ k: knowledgeItems, toId: knowledgeRelations.toId })
         .from(knowledgeRelations)
         .innerJoin(knowledgeItems, eq(knowledgeItems.id, knowledgeRelations.fromId))
-        .where(and(inArray(knowledgeRelations.toId, staleIds), inArray(knowledgeRelations.relationType, ["depends_on", "implements"]), notInArray(knowledgeItems.status, ["archived", "superseded"])));
+        .where(and(inArray(knowledgeRelations.toId, staleIds), inArray(knowledgeRelations.relationType, ["depends_on", "implements", "relates_to"]), notInArray(knowledgeItems.status, ["archived", "superseded"])));
       for (const d of deps) {
         if (touched.has(d.k.id)) continue;
-        await addImpact(d.k, "dependent", "needs_review", `Depends on a record that ${shortSha} may have invalidated`, 0.5, { depends_on: d.toId });
+        await addImpact(d.k, "dependent", "needs_review", `Linked to a record that ${shortSha} may have invalidated`, 0.5, { depends_on: d.toId });
         result.needs_review++;
       }
     }
