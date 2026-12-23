@@ -9,87 +9,35 @@
  * Ground-truth labels were written from the scenario descriptions before the
  * first run and are not tuned to the system's output; misses are reported.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { sql } from "drizzle-orm";
+import { BlackboardMcpAdapter, IrysUnavailableError, type IrysAdapter } from "@devmemory/irys-adapter";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createRepoProject, createWorld, mcpClient, agentToken, percentile, pushChange, type World } from "./world.js";
 import { sendWebhook, TestUser } from "../support/harness.js";
 import { HELDOUT_MEMORY, HELDOUT_QUERIES } from "./scenarios/heldout-retrieval.js";
+import { BASE_FILES, RECORD_NAMES, STALE_RECORDS, STALE_SCENARIOS, type R } from "./scenarios/stale.js";
 
 const RESULTS = join(import.meta.dirname, "results");
 
 // ── 1. Stale detection ───────────────────────────────────────────────
 
-const PAYMENTS = (body = "{ id: payment.id, status: payment.status, amount: payment.amount }", path = "/api/v1/payments", reqAmount = "req.body.amount", v = "payment", comment = "Creates a Razorpay order for the given amount.") =>
-  `const router = require('express').Router();\n// ${comment}\nrouter.post('${path}', async (req, res) => {\n  const ${v} = await razorpay.orders.create({ amount: ${reqAmount}, orderId: req.body.orderId });\n  res.status(201).json(${body.replaceAll("payment.", `${v}.`)});\n});\nmodule.exports = router;\n`;
-const ORDERS = (statusKey = "status") => `const router = require('express').Router();\nrouter.get('/api/v1/orders/:id', async (req, res) => {\n  const order = await db.orders.find(req.params.id);\n  res.json({ id: order.id, total: order.total, items: order.items, ${statusKey}: order.status });\n});\nmodule.exports = router;\n`;
-
-const BASE_FILES: Record<string, string> = {
-  "package.json": JSON.stringify({ name: "shop", dependencies: { express: "^4.19.0", razorpay: "^2.9.0", react: "^18.3.0" } }, null, 2),
-  "README.md": "# Shop\n",
-  "src/routes/payments.js": PAYMENTS(),
-  "src/routes/orders.js": ORDERS(),
-  "web/components/Checkout.jsx": "export function Checkout({ payment }) {\n  return <p>{payment.status === 'paid' ? 'Paid' : 'Pending'}</p>;\n}\n",
-  "web/components/OrderSummary.jsx": "export function OrderSummary({ order }) {\n  return <div className=\"total\">{order.total}</div>;\n}\n",
-  "db/migrations/001_orders.sql": "create table orders (id uuid primary key, total integer not null, status text not null);\n",
-  "tests/payments.test.js": "test('creates payment', () => {});\n",
-};
-
-type R = "R1" | "R2" | "R3" | "R4" | "R5" | "R6" | "R7";
-const RECORD_NAMES: Record<R, string> = {
-  R1: "Create payment (contract)",
-  R2: "Payment creation endpoint (implementation)",
-  R3: "Get order (contract)",
-  R4: "Checkout status UI (implementation)",
-  R5: "Razorpay is the payment provider (decision)",
-  R6: "Orders table (observation)",
-  R7: "Order summary component (implementation)",
-};
-
-interface Scenario {
-  id: string;
-  description: string;
-  change: { write?: Record<string, string>; remove?: string[]; move?: Array<[string, string]> };
-  /** Records whose content the change makes untrue: should be marked stale. */
-  invalidated: R[];
-  /** Records a careful reviewer would want to look at, without being untrue. */
-  review: R[];
-}
-
-const SCENARIOS: Scenario[] = [
-  { id: "S01", description: "Rename payment response field status → paymentStatus", change: { write: { "src/routes/payments.js": PAYMENTS("{ id: payment.id, paymentStatus: payment.status, amount: payment.amount }") } }, invalidated: ["R1", "R2"], review: ["R4"] },
-  { id: "S02", description: "Add a currency field to the payment response", change: { write: { "src/routes/payments.js": PAYMENTS("{ id: payment.id, status: payment.status, amount: payment.amount, currency: 'INR' }") } }, invalidated: [], review: ["R1"] },
-  { id: "S03", description: "Delete the orders route file", change: { remove: ["src/routes/orders.js"] }, invalidated: ["R3"], review: ["R7"] },
-  { id: "S04", description: "Edit only a comment in the payments route", change: { write: { "src/routes/payments.js": PAYMENTS(undefined, undefined, undefined, undefined, "Creates an order with Razorpay (amount in paise).") } }, invalidated: [], review: [] },
-  { id: "S05", description: "Edit the README", change: { write: { "README.md": "# Shop\n\nRun `npm start`.\n" } }, invalidated: [], review: [] },
-  { id: "S06", description: "Rename a local variable in the payments route (response unchanged)", change: { write: { "src/routes/payments.js": PAYMENTS(undefined, undefined, undefined, "rzOrder") } }, invalidated: [], review: [] },
-  { id: "S07", description: "Rename the request field amount → amountPaise", change: { write: { "src/routes/payments.js": PAYMENTS(undefined, undefined, "req.body.amountPaise") } }, invalidated: ["R1"], review: ["R2"] },
-  { id: "S08", description: "Rename status → orderStatus in the ORDERS response (same field name exists in payments)", change: { write: { "src/routes/orders.js": ORDERS("orderStatus") } }, invalidated: ["R3"], review: [] },
-  { id: "S09", description: "Move the payment endpoint from /api/v1 to /api/v2", change: { write: { "src/routes/payments.js": PAYMENTS(undefined, "/api/v2/payments") } }, invalidated: ["R1", "R2"], review: [] },
-  { id: "S10", description: "Migration renames orders.total → total_paise", change: { write: { "db/migrations/002_rename_total.sql": "alter table orders rename column total to total_paise;\n" } }, invalidated: ["R6"], review: ["R3"] },
-  { id: "S11", description: "Change only a test file", change: { write: { "tests/payments.test.js": "test('creates payment', () => { expect(1).toBe(1); });\n" } }, invalidated: [], review: [] },
-  { id: "S12", description: "Reformat the payments route (whitespace only)", change: { write: { "src/routes/payments.js": PAYMENTS().replaceAll("\n  ", "\n    ") } }, invalidated: [], review: [] },
-  { id: "S13", description: "Delete the checkout component", change: { remove: ["web/components/Checkout.jsx"] }, invalidated: ["R4"], review: [] },
-  { id: "S14", description: "Rename payments.js → payments.routes.js (content unchanged)", change: { move: [["src/routes/payments.js", "src/routes/payments.routes.js"]] }, invalidated: [], review: ["R1", "R2", "R5"] },
-];
-
 async function seedScenarioRecords(w: World, projectId: string, token: string) {
   const m = await mcpClient(w.baseUrl, token, `stale-${projectId.slice(0, 8)}`);
   const ids = {} as Record<R, string>;
-  ids.R5 = (await m.call("record_decision", { project_id: projectId, title: "Razorpay is the payment provider", decision: "Use the Razorpay Orders API for payments", rationale: "Client has a Razorpay account", module: "payments", file_paths: ["src/routes/payments.js"] })).recorded.id;
-  ids.R1 = (await m.call("record_api_contract", { project_id: projectId, title: "Create payment", method: "POST", path: "/api/v1/payments", request_fields: ["orderId", "amount"], response_fields: ["id", "status", "amount"], status_codes: [201, 400], module: "payments", file_paths: ["src/routes/payments.js"] })).recorded.id;
-  ids.R2 = (await m.call("record_implementation", { project_id: projectId, title: "Payment creation endpoint", summary: "POST /api/v1/payments creates a Razorpay order and returns { id, status, amount }", module: "payments", file_paths: ["src/routes/payments.js"], related_ids: [ids.R1] })).recorded.id;
-  ids.R3 = (await m.call("record_api_contract", { project_id: projectId, title: "Get order", method: "GET", path: "/api/v1/orders/:id", response_fields: ["id", "total", "items", "status"], status_codes: [200, 404], module: "orders", file_paths: ["src/routes/orders.js"] })).recorded.id;
-  ids.R4 = (await m.call("record_implementation", { project_id: projectId, title: "Checkout status UI", summary: "Checkout.jsx reads payment.status to show Paid or Pending", module: "checkout", file_paths: ["web/components/Checkout.jsx"], related_ids: [ids.R1] })).recorded.id;
-  ids.R6 = (await m.call("record_observation", { project_id: projectId, title: "Orders table", observation: "The orders table has columns id, total (integer paise) and status", module: "orders", file_paths: ["db/migrations/"] })).recorded.id;
-  ids.R7 = (await m.call("record_implementation", { project_id: projectId, title: "Order summary component", summary: "OrderSummary.jsx renders order.total", module: "orders", file_paths: ["web/components/OrderSummary.jsx"] })).recorded.id;
+  for (const r of STALE_RECORDS) {
+    const args = { project_id: projectId, ...r.args, ...(r.related ? { related_ids: r.related.map((k) => ids[k]) } : {}) };
+    ids[r.key] = (await m.call(r.tool, args)).recorded.id;
+  }
   await m.close();
   return ids;
 }
 
 async function staleBenchmark(w: World) {
   const rows: Array<{ scenario: string; description: string; record: R; truth: "invalidated" | "review" | "unaffected"; markedStale: boolean; flagged: boolean; reason: string | null }> = [];
-  for (const s of SCENARIOS) {
+  for (const s of STALE_SCENARIOS) {
     const p = await createRepoProject(w, `Stale ${s.id}`, BASE_FILES);
     const { token } = await agentToken(w, [p.projectId], `stale-${s.id}`);
     const ids = await seedScenarioRecords(w, p.projectId, token);
@@ -118,7 +66,7 @@ async function staleBenchmark(w: World) {
   const unaffected = count((r) => r.truth === "unaffected");
   const flaggedUnaffected = count((r) => r.flagged && r.truth === "unaffected");
   return {
-    scenarios: SCENARIOS.length,
+    scenarios: STALE_SCENARIOS.length,
     labelled_pairs: rows.length,
     stale_precision: ratio(tpStale, stale),
     stale_recall: ratio(tpStale, invalidated),
@@ -307,6 +255,82 @@ async function captureBenchmark(w: World) {
   };
 }
 
+/**
+ * The same outage test against the REAL Irys Stateful Swarms Blackboard MCP
+ * (@iqidis/blackboard-mcp, spawned over stdio). The outage is real: the
+ * Blackboard process is stopped and calls fail. On recovery a new process
+ * starts and reloads its state from disk. The result is read back from the
+ * Blackboard itself, not from DevMemory's bookkeeping.
+ */
+class SwitchableIrys implements IrysAdapter {
+  available = true;
+  readonly name: string;
+  constructor(private inner: BlackboardMcpAdapter) {
+    this.name = inner.name;
+  }
+  private async gate() {
+    if (!this.available) {
+      await this.inner.close(); // stops the Blackboard process
+      throw new IrysUnavailableError("Blackboard MCP process stopped (outage)");
+    }
+  }
+  async createProjectWorkspace(i: Parameters<IrysAdapter["createProjectWorkspace"]>[0]) { await this.gate(); return this.inner.createProjectWorkspace(i); }
+  async addEntry(i: Parameters<IrysAdapter["addEntry"]>[0]) { await this.gate(); return this.inner.addEntry(i); }
+  async getState(i: Parameters<IrysAdapter["getState"]>[0]) { await this.gate(); return this.inner.getState(i); }
+  async healthCheck() { return this.available ? this.inner.healthCheck() : { healthy: false, detail: "outage" }; }
+  async close() { await this.inner.close(); }
+}
+
+async function irysBlackboardBenchmark(w: World) {
+  const dataDir = mkdtempSync(join(tmpdir(), "devmemory-bench-blackboard-"));
+  const real = new SwitchableIrys(new BlackboardMcpAdapter({ dataDir }));
+  const previous = w.h.worker.irys;
+  w.h.worker.irys = real;
+  try {
+    const projectId = (await w.owner.ok("POST", `/api/orgs/${w.orgId}/projects`, { name: "Irys Blackboard Recovery" })).id;
+    const { token } = await agentToken(w, [projectId], "irys-blackboard");
+    const m = await mcpClient(w.baseUrl, token, "irys-blackboard");
+    const t0 = performance.now();
+    for (let i = 0; i < 10; i++) await m.call("record_observation", { project_id: projectId, title: `Before outage ${i}`, observation: `fact ${i}` });
+    await w.h.drain();
+    const writeMs = (performance.now() - t0) / 10;
+    real.available = false;
+    for (let i = 0; i < 20; i++) await m.call("record_observation", { project_id: projectId, title: `During outage ${i}`, observation: `fact ${i}` });
+    await w.h.drain();
+    const during = await w.owner.ok("GET", `/api/orgs/${w.orgId}/projects/${projectId}/irys`);
+    const search = await m.call("search_project_memory", { project_id: projectId, query: "During outage", limit: 30 });
+    const retrievable = (search.results as any[]).filter((r) => r.title.startsWith("During outage")).length;
+    real.available = true;
+    await w.owner.ok("POST", `/api/orgs/${w.orgId}/projects/${projectId}/irys/reconcile`);
+    await w.h.drain();
+    // A second reconcile must not write anything again (idempotent writes on the real Blackboard).
+    await w.owner.ok("POST", `/api/orgs/${w.orgId}/projects/${projectId}/irys/reconcile`);
+    await w.h.drain();
+    const after = await w.owner.ok("GET", `/api/orgs/${w.orgId}/projects/${projectId}/irys`);
+    await m.close();
+    // Read the result back from the Blackboard itself, through a fresh process.
+    await real.close();
+    const ws = ((await w.h.dbs.system.execute(sql`select workspace_ref from irys_workspaces where project_id = ${projectId}`)) as unknown as Array<{ workspace_ref: string }>)[0]?.workspace_ref;
+    const reader = new BlackboardMcpAdapter({ dataDir });
+    const state = ws ? await reader.getState({ workspaceRef: ws, maxEntries: 200 }).finally(() => reader.close()) : null;
+    const labels = (state?.entries ?? []).map((e) => e.label);
+    return {
+      adapter: "@iqidis/blackboard-mcp (real process over stdio)",
+      records: after.knowledgeTotal,
+      in_sync_during_outage: during.inSync,
+      retrievable_during_outage: retrievable,
+      in_sync_after_recovery: after.inSync,
+      blackboard_entries: state?.totalEntries ?? 0,
+      blackboard_duplicate_labels: labels.length - new Set(labels).size,
+      sync_reliability_after_recovery: ratio(after.inSync, after.knowledgeTotal),
+      mean_ms_per_record_before_outage: Math.round(writeMs * 10) / 10,
+    };
+  } finally {
+    await real.close().catch(() => {});
+    w.h.worker.irys = previous;
+  }
+}
+
 async function irysBenchmark(w: World) {
   const projectId = (await w.owner.ok("POST", `/api/orgs/${w.orgId}/projects`, { name: "Irys Recovery" })).id;
   const { token } = await agentToken(w, [projectId], "irys");
@@ -420,7 +444,16 @@ function markdown(r: any) {
     `- ${r.irys.records} records; 20 written while the Irys adapter was unavailable.`,
     `- During the outage: ${r.irys.in_sync_during_outage} in sync, ${r.irys.retrievable_during_outage} of the 20 new records retrievable from PostgreSQL.`,
     `- After recovery and reconcile: ${r.irys.in_sync_after_recovery}/${r.irys.records} in sync (${pct(r.irys.sync_reliability_after_recovery)}).`,
-    "- Uses the in-memory Irys adapter with a simulated outage, not the live Blackboard MCP.",
+    "- Uses the in-memory Irys adapter with a simulated outage.",
+    "",
+    "### Real Blackboard MCP",
+    "",
+    `The same test against ${r.irys_blackboard.adapter}. The outage stops the Blackboard process; recovery starts a new one, which reloads its state from disk. Reconcile then runs twice.`,
+    "",
+    `- During the outage: ${r.irys_blackboard.in_sync_during_outage} in sync, ${r.irys_blackboard.retrievable_during_outage} of the 20 new records retrievable from PostgreSQL.`,
+    `- After recovery: ${r.irys_blackboard.in_sync_after_recovery}/${r.irys_blackboard.records} in sync (${pct(r.irys_blackboard.sync_reliability_after_recovery)}).`,
+    `- Read back from the Blackboard itself: ${r.irys_blackboard.blackboard_entries} entries, ${r.irys_blackboard.blackboard_duplicate_labels} duplicates.`,
+    `- Mean time per record before the outage (MCP write + worker sync): ${r.irys_blackboard.mean_ms_per_record_before_outage} ms.`,
     "",
     "## MCP latency",
     "",
@@ -450,6 +483,8 @@ try {
   const capture = await captureBenchmark(w);
   console.log("irys recovery …");
   const irys = await irysBenchmark(w);
+  console.log("irys recovery, real Blackboard MCP …");
+  const irys_blackboard = await irysBlackboardBenchmark(w);
   console.log("latency …");
   const latency = await latencyBenchmark(w);
   const stamp = started.toISOString().slice(0, 10);
@@ -467,6 +502,7 @@ try {
     isolation,
     capture,
     irys,
+    irys_blackboard,
     latency,
   };
   mkdirSync(RESULTS, { recursive: true });

@@ -20,4 +20,5 @@ export * from "./outbox.js";
 export * from "./permissions.js";
 export * from "./retrieval.js";
 export * from "./scan.js";
+export * from "./semantic-review.js";
 export * from "./sql.js";

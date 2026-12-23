@@ -1,6 +1,6 @@
 {
-  "started_at": "2026-12-23T12:19:02.237Z",
-  "commit": "a779bde",
+  "started_at": "2026-12-23T16:47:13.326Z",
+  "commit": "1229263",
   "node": "v20.20.2",
   "platform": "linux-x64",
   "json_file": "tests/evaluation/results/system-2026-12-23.json",
@@ -29,7 +29,7 @@
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "1b165f3 removed or renamed `status` in src/routes/payments.js"
+        "reason": "8feeab1 removed or renamed `status` in src/routes/payments.js"
       },
       {
         "scenario": "S01",
@@ -38,7 +38,7 @@
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "1b165f3 removed or renamed `status` in src/routes/payments.js"
+        "reason": "8feeab1 removed or renamed `status` in src/routes/payments.js"
       },
       {
         "scenario": "S01",
@@ -47,7 +47,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which 1b165f3 removed or renamed"
+        "reason": "References `status`, which 8feeab1 removed or renamed"
       },
       {
         "scenario": "S01",
@@ -56,7 +56,7 @@
         "truth": "review",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which 1b165f3 removed or renamed"
+        "reason": "References `status`, which 8feeab1 removed or renamed"
       },
       {
         "scenario": "S01",
@@ -65,7 +65,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which 1b165f3 removed or renamed"
+        "reason": "References `status`, which 8feeab1 removed or renamed"
       },
       {
         "scenario": "S01",
@@ -155,7 +155,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which f194fb1 removed or renamed"
+        "reason": "References `status`, which fcc57ce removed or renamed"
       },
       {
         "scenario": "S03",
@@ -164,7 +164,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `order`, `status`, which f194fb1 removed or renamed"
+        "reason": "References `order`, `status`, which fcc57ce removed or renamed"
       },
       {
         "scenario": "S03",
@@ -173,7 +173,7 @@
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "f194fb1 removed or renamed `order`, `id`, `total`, `items`, `status`, `/api/v1/orders/:id` in src/routes/orders.js"
+        "reason": "fcc57ce removed or renamed `order`, `id`, `total`, `items`, `status`, `/api/v1/orders/:id` in src/routes/orders.js"
       },
       {
         "scenario": "S03",
@@ -182,7 +182,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which f194fb1 removed or renamed"
+        "reason": "References `status`, which fcc57ce removed or renamed"
       },
       {
         "scenario": "S03",
@@ -191,7 +191,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `total`, `status`, which f194fb1 removed or renamed"
+        "reason": "References `total`, `status`, which fcc57ce removed or renamed"
       },
       {
         "scenario": "S03",
@@ -200,7 +200,7 @@
         "truth": "review",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `order`, `total`, which f194fb1 removed or renamed"
+        "reason": "References `order`, `total`, which fcc57ce removed or renamed"
       },
       {
         "scenario": "S04",
@@ -335,7 +335,7 @@
         "truth": "unaffected",
         "markedStale": true,
         "flagged": true,
-        "reason": "b9a0004 removed or renamed `payment` in src/routes/payments.js"
+        "reason": "fe4f75b removed or renamed `payment` in src/routes/payments.js"
       },
       {
         "scenario": "S06",
@@ -344,7 +344,7 @@
         "truth": "unaffected",
         "markedStale": true,
         "flagged": true,
-        "reason": "b9a0004 removed or renamed `payment` in src/routes/payments.js"
+        "reason": "fe4f75b removed or renamed `payment` in src/routes/payments.js"
       },
       {
         "scenario": "S06",
@@ -371,7 +371,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `payment`, which b9a0004 removed or renamed"
+        "reason": "References `payment`, which fe4f75b removed or renamed"
       },
       {
         "scenario": "S06",
@@ -470,7 +470,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which 3170de3 removed or renamed"
+        "reason": "References `status`, which a1dbe8e removed or renamed"
       },
       {
         "scenario": "S08",
@@ -479,7 +479,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which 3170de3 removed or renamed"
+        "reason": "References `status`, which a1dbe8e removed or renamed"
       },
       {
         "scenario": "S08",
@@ -488,7 +488,7 @@
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "3170de3 removed or renamed `status` in src/routes/orders.js"
+        "reason": "a1dbe8e removed or renamed `status` in src/routes/orders.js"
       },
       {
         "scenario": "S08",
@@ -497,7 +497,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which 3170de3 removed or renamed"
+        "reason": "References `status`, which a1dbe8e removed or renamed"
       },
       {
         "scenario": "S08",
@@ -506,7 +506,7 @@
         "truth": "unaffected",
         "markedStale": false,
         "flagged": true,
-        "reason": "References `status`, which 3170de3 removed or renamed"
+        "reason": "References `status`, which a1dbe8e removed or renamed"
       },
       {
         "scenario": "S08",
@@ -533,7 +533,7 @@
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "b66e3a4 removed or renamed `/api/v1/payments` in src/routes/payments.js"
+        "reason": "3332990 removed or renamed `/api/v1/payments` in src/routes/payments.js"
       },
       {
         "scenario": "S09",
@@ -542,7 +542,7 @@
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "b66e3a4 removed or renamed `/api/v1/payments` in src/routes/payments.js"
+        "reason": "3332990 removed or renamed `/api/v1/payments` in src/routes/payments.js"
       },
       {
         "scenario": "S09",
@@ -812,7 +812,7 @@
         "truth": "invalidated",
         "markedStale": true,
         "flagged": true,
-        "reason": "f059c1c removed or renamed `Paid` in web/components/Checkout.jsx"
+        "reason": "6b98a18 removed or renamed `Paid` in web/components/Checkout.jsx"
       },
       {
         "scenario": "S13",
@@ -2018,15 +2018,26 @@
     "in_sync_after_recovery": 30,
     "sync_reliability_after_recovery": 1
   },
+  "irys_blackboard": {
+    "adapter": "@iqidis/blackboard-mcp (real process over stdio)",
+    "records": 30,
+    "in_sync_during_outage": 10,
+    "retrievable_during_outage": 20,
+    "in_sync_after_recovery": 30,
+    "blackboard_entries": 30,
+    "blackboard_duplicate_labels": 0,
+    "sync_reliability_after_recovery": 1,
+    "mean_ms_per_record_before_outage": 392.1
+  },
   "latency": {
     "samples": 50,
     "get_project_context_ms": {
-      "p50": 23.2,
-      "p95": 28.3
+      "p50": 25.8,
+      "p95": 37
     },
     "search_project_memory_ms": {
-      "p50": 15.1,
-      "p95": 18.1
+      "p50": 16.6,
+      "p95": 20.4
     },
     "note": "In-process API, local PostgreSQL 16 in Docker, MCP over HTTP on loopback."
   }

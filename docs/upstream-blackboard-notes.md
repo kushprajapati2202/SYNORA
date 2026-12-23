@@ -8,6 +8,8 @@ These are findings from integrating `@iqidis/blackboard-mcp@0.2.4` (MIT, from `d
 
 **Workaround in DevMemory:** every entry embeds a marker, `⟦dm:<id>:v<n>⟧`. Before each write, the adapter calls `bb_search` for that marker and skips the write if it finds one.
 
+**Cost of the workaround:** every write becomes two calls, `bb_search` and then `bb_add_entries`. In DevMemory's benchmark against the real server, a record took about 0.4–0.5 s from the MCP write until the worker had synced it to the Blackboard.
+
 **Proposal:** add an optional `idempotency_key` argument. If an entry with the same key exists, return that entry instead of adding another.
 
 ## 2. More than one writer process

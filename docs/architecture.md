@@ -169,6 +169,14 @@ Upstream Blackboard has two gaps, and DevMemory works around both:
 
 Both are good candidates for upstream contributions. See [upstream-blackboard-notes.md](upstream-blackboard-notes.md).
 
+**Importing from a developer's own Blackboard.** A developer's agent may keep findings in its own local Blackboard (`npx @iqidis/blackboard-mcp`, state in that developer's project folder), which DevMemory's server cannot reach. The MCP tool `import_blackboard_entries` takes what `bb_get_state` returns and records it in the project:
+
+- Active and disputed entries become observations. Disputed ones are tagged `bb:disputed`.
+- `gap` entries and open question signals become open questions.
+- Superseded and retracted entries are skipped.
+
+Every imported record is `reported`, carries the Blackboard id and entry id as provenance, and uses an idempotency key derived from both, so importing the same entry again does nothing. Imported content is data like any other record, and the agent's project scope applies.
+
 If Irys is down, `irys.sync` jobs retry with exponential backoff and jitter, then dead-letter. The project's Irys page shows the gap between the database and Irys. **Reconcile** re-enqueues every version that is missing.
 
 ## Deliberate deviations from the PRD

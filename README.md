@@ -9,7 +9,7 @@ Every Claude Code, Codex or other MCP session starts with no knowledge of decisi
 - **Agents read and write it over MCP.** They ask for a project context package before they work, and they record what they decided or built.
 - **Git keeps it honest.** Authenticated GitHub and GitLab webhooks turn each push and merged pull/merge request into a change event. Knowledge that cited a changed file is verified. Knowledge that mentions a removed field or route is marked stale. Anything that depends on it is queued for human review.
 - **Tenancy is enforced in the database.** Each org's data is isolated by PostgreSQL row-level security. Agents can never do more than the human who installed them.
-- **Each change is anchored in Irys.** Every knowledge version is written to the Irys Stateful Swarms Blackboard MCP (`@iqidis/blackboard-mcp`) as shared agent state.
+- **Irys works both ways.** Every knowledge version is written to the Irys Stateful Swarms Blackboard MCP (`@iqidis/blackboard-mcp`) as shared agent state, and survives a Blackboard outage without loss or duplicates. Agents that keep findings in their own local Blackboard can import them with `import_blackboard_entries`, so the rest of the team sees them.
 
 Product scope and requirements are in [docs/product-requirements.md](docs/product-requirements.md). How the system is put together is in [docs/architecture.md](docs/architecture.md).
 

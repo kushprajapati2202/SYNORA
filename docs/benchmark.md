@@ -46,7 +46,7 @@ Fresh Claude Code sessions (Sonnet 5.5) each did 7 continuation tasks, 3 trials 
 | False-alarm rate on records a change did not affect | 16.0% |
 | Tenant isolation (21 cross-tenant, cross-project and bad-credential attempts) | 21/21 denied |
 | Capture reliability (200 concurrent MCP writes + 40 webhooks) | 100%; retries and redeliveries deduplicated |
-| Irys sync after a simulated outage of 20 writes | 30/30 in sync after reconcile; all retrievable during the outage |
+| Irys sync after an outage of 20 writes, against the real Blackboard MCP process | 30/30 in sync after reconcile; 30 entries and 0 duplicates when read back from the Blackboard itself; all retrievable during the outage |
 | MCP latency, `get_project_context` | p50 23 ms, p95 28 ms (loopback) |
 
 ## How the result changed: measure, fix, re-measure
@@ -196,9 +196,41 @@ This was not changed in this round. There are 14 single-commit scenarios, each a
   - renaming a local variable marked the payment contract and the Razorpay decision stale;
   - common identifiers (`status`, `order`, `total`) produce "needs review" on records in other modules, on 16% of unaffected pairs.
 
+### Stale detection with a language model (groundwork for Irys)
+
+A model reviewer read the same 14 diffs and judged all 7 records in each scenario. The diffs came from the same `LocalGitProvider` the product uses. The reviewer is [`packages/core/src/semantic-review.ts`](../packages/core/src/semantic-review.ts). The model is replaceable: it is called through a `TextCompleter` interface. This first run used Claude Sonnet through `claude -p` with no tools. The Irys Long-Context API will be measured with the same harness once it is available.
+
+Run size: 3 trials per scenario, 294 judgements, no errors, $0.32 in total, about 5 s per scenario. Results: [`semantic-claude-2026-12-23.md`](../tests/evaluation/results/semantic-claude-2026-12-23.md).
+
+| Detector | Stale precision | Stale recall | Attention precision | Attention recall | False alarms |
+|---|---|---|---|---|---|
+| Regex (deterministic, current) | 77.8% | 77.8% | 40.9% | 52.9% | 16.0% |
+| Model judges every record | 81.8% | 100% | 78.5% | 100% | 5.8% |
+| Hybrid: regex finds candidates, model decides | 100% | 77.8% | 100% | 52.9% | 0% |
+
+- **Coverage.** The model found every invalidated record, including the three the regex missed: the request-field rename, the SQL column rename and the file rename.
+- **Ignored changes.** It ignored the local-variable rename that the regex marked stale.
+- **Where it disagreed with the labels:**
+  - In S02, it marked the payment contract and implementation records *invalidated* after a `currency` field was added. The labels said *review* and *unaffected*. Both records list the response fields in full, so the model's reading is defensible. The labels were left unchanged.
+  - Its other disagreements were all *review* flags on frontend records that consume a changed endpoint.
+- **Hybrid.** Removing false alarms is useful, but recall cannot exceed what the regex finds.
+
+**Limitations.**
+- These are the same 14 scenarios the regex was developed on. The labels were written by the same author.
+- A held-out stale set from a separate author is needed before any claim is made.
+- The model is advisory only. The worker does not call it yet, so nothing in the product changes a record's status on a model's word.
+- Sending diffs to an external model must be a per-project opt-in.
+
 ### Isolation, capture, Irys, latency
 
-The Irys figures use the in-memory adapter with a simulated outage, not the live Blackboard MCP. The latency figures are loopback, with PostgreSQL in local Docker.
+The Irys test runs twice:
+
+- **In-memory adapter**, with a simulated outage.
+- **The real `@iqidis/blackboard-mcp` process.** The outage stops that process, and recovery starts a new one, which reloads its state from disk. Reconcile runs twice to check that writes are idempotent.
+
+The real run ended with 30/30 records in sync. Reading the Blackboard back directly showed 30 entries and no duplicates. Each record took about 0.4–0.5 s from the MCP write until the worker had synced it. That time includes the idempotency check (`bb_search` before every `bb_add_entries`), because upstream has no idempotency key.
+
+The latency figures are loopback, with PostgreSQL in local Docker.
 
 ## What to improve next
 
@@ -217,5 +249,6 @@ npm run db:up && npm run db:migrate
 npm run bench:system                                             # ~1 minute, free
 npm run bench:agent -- --scenario heldout --trials 3             # ~15 minutes, uses Claude Code (about $5.50)
 npm run bench:agent -- --scenario shop --trials 3                # ~10 minutes (about $4.50)
+npm run bench:semantic -- --reviewer claude --trials 3          # ~2 minutes (about $0.35); --reviewer irys once configured
 npm run bench:agent -- --rescore tests/evaluation/results/agent-<run>/results.json
 ```
