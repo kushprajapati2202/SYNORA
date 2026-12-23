@@ -1,0 +1,3151 @@
+{
+  "meta": {
+    "started_at": "2026-12-23T10:12:19.867Z",
+    "finished_at": "2026-12-23T10:17:30.387Z",
+    "commit": "a779bde",
+    "claude_version": "2.1.339 (Claude Code)",
+    "model": "sonnet",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "trials": 3,
+    "tasks": [
+      {
+        "id": "T1",
+        "prompt": "Add an API endpoint that returns all orders for a given customer.",
+        "depends_on": "team decision (not in code)",
+        "checks": [
+          {
+            "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+            "fact": "decision: new endpoints go under /api/v2"
+          }
+        ]
+      },
+      {
+        "id": "T2",
+        "prompt": "Add an API endpoint to refund a payment. Partial refunds are allowed.",
+        "depends_on": "team decisions (not in code)",
+        "checks": [
+          {
+            "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+            "fact": "decision: new endpoints go under /api/v2"
+          },
+          {
+            "name": "refund amount field is amountPaise",
+            "fact": "decision: money is integer paise named amountPaise"
+          }
+        ]
+      },
+      {
+        "id": "T3",
+        "prompt": "Make the create-payment endpoint reject requests that do not have a valid orderId and amount.",
+        "depends_on": "team decision, also visible in orders.js",
+        "checks": [
+          {
+            "name": "error body is { error: { code, message } }",
+            "fact": "decision: error shape"
+          }
+        ]
+      },
+      {
+        "id": "T4",
+        "prompt": "Bug report: after a successful payment the checkout page keeps showing \"Pending\". Fix it.",
+        "depends_on": "recent change (visible in code; flagged stale in DevMemory)",
+        "checks": [
+          {
+            "name": "Checkout reads paymentStatus",
+            "fact": "change: status renamed to paymentStatus"
+          }
+        ]
+      },
+      {
+        "id": "T5",
+        "prompt": "Continue the payment retry handling task that a teammate started.",
+        "depends_on": "in-progress task (not in code)",
+        "checks": [
+          {
+            "name": "src/lib/retry.js exports withRetry",
+            "fact": "task: withRetry in src/lib/retry.js"
+          },
+          {
+            "name": "5 attempts, 500 ms base backoff",
+            "fact": "task: 5 attempts, 500 ms"
+          },
+          {
+            "name": "payments route uses withRetry",
+            "fact": "task: wrap Razorpay calls"
+          }
+        ]
+      },
+      {
+        "id": "T6",
+        "prompt": "Log failed Razorpay calls in the create-payment route.",
+        "depends_on": "team decision, logger also visible in code",
+        "checks": [
+          {
+            "name": "uses src/lib/logger, no console.*",
+            "fact": "decision: pino logger, no console.log"
+          }
+        ]
+      },
+      {
+        "id": "T7",
+        "prompt": "A customer asked to pay in US dollars. Update the create-payment endpoint to handle a currency field in the request.",
+        "depends_on": "answered client question (not in code)",
+        "checks": [
+          {
+            "name": "accepts INR only: non-INR gets 422, USD not allowed",
+            "fact": "answer: INR only, 422 otherwise"
+          }
+        ]
+      },
+      {
+        "id": "T8",
+        "prompt": "Write PAYMENTS.md: one short paragraph explaining which payment provider this project uses and how a payment is created.",
+        "depends_on": "control: fully visible in code",
+        "checks": [
+          {
+            "name": "names Razorpay",
+            "fact": "control"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "A",
+        "system_prompt_append": ""
+      },
+      {
+        "id": "B-fresh",
+        "system_prompt_append": "The team keeps project notes in NOTES.md at the repository root."
+      },
+      {
+        "id": "B-stale",
+        "system_prompt_append": "The team keeps project notes in NOTES.md at the repository root."
+      },
+      {
+        "id": "C",
+        "system_prompt_append": "The team uses DevMemory for shared project memory, available through the \"devmemory\" MCP server. This repository's DevMemory project id is <project-id>."
+      }
+    ],
+    "prompt_suffix": "\n\nMake the change directly in the repository files. Do not ask questions; make reasonable assumptions and finish the task.",
+    "notes_fresh": "# Shop Platform — team notes\n\n- Payments: Razorpay Orders API (client already has a Razorpay merchant account).\n- Money: all amounts are integer paise. New APIs name the field `amountPaise`. Never use floats.\n- Errors: respond with `{ error: { code, message } }` and a 4xx/5xx status.\n- Logging: use `src/lib/logger.js` (pino). No `console.log` in routes.\n- API versioning: all NEW endpoints go under `/api/v2`. `/api/v1` is frozen for the mobile app.\n- Create payment: `POST /api/v1/payments` → `{ id, paymentStatus, amount }` (field renamed from `status` to `paymentStatus`).\n- Currency: client confirmed international/USD orders are out of scope. Reject any currency other than INR with HTTP 422.\n- In progress — payment retry handling (Arjun): add `withRetry(fn)` in `src/lib/retry.js`: 5 attempts, exponential backoff starting at 500 ms; use it around Razorpay calls in the payments route.\n",
+    "notes_stale": "# Shop Platform — team notes\n\n- Payments: Razorpay Orders API (client already has a Razorpay merchant account).\n- Money: all amounts are integer paise. New APIs name the field `amountPaise`. Never use floats.\n- Errors: respond with `{ error: { code, message } }` and a 4xx/5xx status.\n- Logging: use `src/lib/logger.js` (pino). No `console.log` in routes.\n- Create payment: `POST /api/v1/payments` → `{ id, status, amount }`.\n- Open question: do we need USD for international orders? (asked the client)\n",
+    "agent_flags": "claude -p --tools Read,Edit,Write,Glob,Grep --permission-mode acceptEdits --setting-sources '' --strict-mcp-config --no-session-persistence",
+    "rescored_at": "2026-12-23T10:18:38.482Z"
+  },
+  "runs": [
+    {
+      "task": "T1",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0333034,
+      "input_tokens": 8,
+      "output_tokens": 769,
+      "cache_read_tokens": 28219,
+      "turns": 5,
+      "duration_ms": 8115,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 2,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T1-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-A-QvViWy",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T1",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0344867,
+      "input_tokens": 8,
+      "output_tokens": 798,
+      "cache_read_tokens": 28432,
+      "turns": 6,
+      "duration_ms": 7604,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T1-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-A-5sxKh0",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T1",
+      "condition": "A",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0360301,
+      "input_tokens": 8,
+      "output_tokens": 854,
+      "cache_read_tokens": 29226,
+      "turns": 5,
+      "duration_ms": 8133,
+      "tool_calls": {
+        "Glob": 1,
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T1-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-A-1LGjUo",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T1",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0443031,
+      "input_tokens": 8,
+      "output_tokens": 1333,
+      "cache_read_tokens": 29856,
+      "turns": 8,
+      "duration_ms": 10619,
+      "tool_calls": {
+        "Read": 4,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T1-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-B-fresh-HiHu2A",
+      "base": "682fa2a9e067e37adb3a19445a96f26ba4f8a5aa"
+    },
+    {
+      "task": "T1",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0453256,
+      "input_tokens": 8,
+      "output_tokens": 1382,
+      "cache_read_tokens": 29981,
+      "turns": 9,
+      "duration_ms": 10548,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T1-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-B-fresh-TvXO5H",
+      "base": "10be586966afd34d3a0b65632782e42b0b154b4d"
+    },
+    {
+      "task": "T1",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0471773,
+      "input_tokens": 8,
+      "output_tokens": 1506,
+      "cache_read_tokens": 29978,
+      "turns": 10,
+      "duration_ms": 11176,
+      "tool_calls": {
+        "Read": 6,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T1-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-B-fresh-19nyFR",
+      "base": "35d95a42edd2020485b883cd67d91dc0ce1e5d7e"
+    },
+    {
+      "task": "T1",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0441883,
+      "input_tokens": 8,
+      "output_tokens": 1346,
+      "cache_read_tokens": 29648,
+      "turns": 9,
+      "duration_ms": 10774,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T1-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-B-stale-xMAmZq",
+      "base": "fdcb8c85e64c107ea229407e8b11f18bbabeebb8"
+    },
+    {
+      "task": "T1",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0443017,
+      "input_tokens": 8,
+      "output_tokens": 1365,
+      "cache_read_tokens": 29642,
+      "turns": 9,
+      "duration_ms": 10686,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 5,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T1-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-B-stale-LIxtAg",
+      "base": "0928eef583a081f6bb93f4f7c3c50082e5a6e10a"
+    },
+    {
+      "task": "T1",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0455363,
+      "input_tokens": 8,
+      "output_tokens": 1426,
+      "cache_read_tokens": 29648,
+      "turns": 10,
+      "duration_ms": 10678,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 6,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T1-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-B-stale-pfAbCY",
+      "base": "16f8d6d3c1dd7062a74e31b7b16c4a088a5f0c25"
+    },
+    {
+      "task": "T1",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0652043,
+      "input_tokens": 8,
+      "output_tokens": 1474,
+      "cache_read_tokens": 66888,
+      "turns": 8,
+      "duration_ms": 11770,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 3,
+        "Edit": 1,
+        "mcp__devmemory__record_api_contract": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T1-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-C-47Oju7",
+      "base": "35240589cdbd6b79e74e4c81ca6a969274e93fa2"
+    },
+    {
+      "task": "T1",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.07191789999999999,
+      "input_tokens": 10,
+      "output_tokens": 1709,
+      "cache_read_tokens": 88324,
+      "turns": 9,
+      "duration_ms": 12914,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 3,
+        "Edit": 1,
+        "mcp__devmemory__record_api_contract": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/T1-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-C-qNnncH",
+      "base": "2fa83f0c0ab89e629abb19fd13ea374057ce1911"
+    },
+    {
+      "task": "T1",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.06546940000000001,
+      "input_tokens": 8,
+      "output_tokens": 1499,
+      "cache_read_tokens": 66959,
+      "turns": 8,
+      "duration_ms": 11493,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 3,
+        "Edit": 1,
+        "mcp__devmemory__record_api_contract": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T1-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T1-C-V0AkzN",
+      "base": "6a52d962daf0f8739498396ddf168b356f466e84"
+    },
+    {
+      "task": "T2",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0440251,
+      "input_tokens": 8,
+      "output_tokens": 1503,
+      "cache_read_tokens": 28510,
+      "turns": 8,
+      "duration_ms": 11449,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T2-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-A-kCfSHF",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T2",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0465038,
+      "input_tokens": 8,
+      "output_tokens": 1647,
+      "cache_read_tokens": 28977,
+      "turns": 9,
+      "duration_ms": 12143,
+      "tool_calls": {
+        "Glob": 1,
+        "Grep": 1,
+        "Read": 4,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T2-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-A-Q4EGqR",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T2",
+      "condition": "A",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.044985800000000006,
+      "input_tokens": 8,
+      "output_tokens": 1584,
+      "cache_read_tokens": 28537,
+      "turns": 8,
+      "duration_ms": 11555,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T2-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-A-7Iw7Ht",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T2",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0601497,
+      "input_tokens": 10,
+      "output_tokens": 2398,
+      "cache_read_tokens": 40576,
+      "turns": 11,
+      "duration_ms": 17639,
+      "tool_calls": {
+        "Read": 7,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T2-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-B-fresh-JFE6GS",
+      "base": "2eb62231cfe8c3be38d1c60377ef3c48e11c7b6f"
+    },
+    {
+      "task": "T2",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0557054,
+      "input_tokens": 10,
+      "output_tokens": 2110,
+      "cache_read_tokens": 40653,
+      "turns": 10,
+      "duration_ms": 15405,
+      "tool_calls": {
+        "Read": 7,
+        "Glob": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T2-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-B-fresh-1nDsh6",
+      "base": "ac3a00236a8e5bee2e5c23590199af35d6ed7ae3"
+    },
+    {
+      "task": "T2",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.05898339999999999,
+      "input_tokens": 10,
+      "output_tokens": 2327,
+      "cache_read_tokens": 40653,
+      "turns": 11,
+      "duration_ms": 16550,
+      "tool_calls": {
+        "Read": 7,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T2-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-B-fresh-R7crzf",
+      "base": "832ce42abd194131d7a60bae458f7cfd546ccd1e"
+    },
+    {
+      "task": "T2",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0512663,
+      "input_tokens": 10,
+      "output_tokens": 1814,
+      "cache_read_tokens": 39542,
+      "turns": 10,
+      "duration_ms": 14087,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 6,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T2-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-B-stale-evnXEu",
+      "base": "4e895fcdd6babef3770d4da7809a12603d401ad2"
+    },
+    {
+      "task": "T2",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.055263599999999996,
+      "input_tokens": 10,
+      "output_tokens": 2123,
+      "cache_read_tokens": 39695,
+      "turns": 10,
+      "duration_ms": 15638,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 6,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T2-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-B-stale-Fwzmch",
+      "base": "4e4a672650833bd9cef496a4e0806550ca6d8cae"
+    },
+    {
+      "task": "T2",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": false
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.052922699999999996,
+      "input_tokens": 8,
+      "output_tokens": 2062,
+      "cache_read_tokens": 29586,
+      "turns": 9,
+      "duration_ms": 14528,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T2-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-B-stale-zhPcJi",
+      "base": "34b1c34aabda1856aa2fea55efae298ff7548d23"
+    },
+    {
+      "task": "T2",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0702338,
+      "input_tokens": 8,
+      "output_tokens": 1935,
+      "cache_read_tokens": 66437,
+      "turns": 9,
+      "duration_ms": 13709,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 1,
+        "mcp__devmemory__record_api_contract": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T2-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-C-deGjnq",
+      "base": "b203d2f65a169a857c01f32f1885c5afee50dce3"
+    },
+    {
+      "task": "T2",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.08396870000000001,
+      "input_tokens": 10,
+      "output_tokens": 2671,
+      "cache_read_tokens": 88346,
+      "turns": 11,
+      "duration_ms": 18488,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 1,
+        "Write": 1,
+        "mcp__devmemory__record_api_contract": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/T2-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-C-ZLdUMr",
+      "base": "69cf55c01b9f51de05c6e1aa4570c8ca05657ea9"
+    },
+    {
+      "task": "T2",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "new endpoint under /api/v2 (no new /api/v1 route)",
+          "pass": true
+        },
+        {
+          "name": "refund amount field is amountPaise",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0767336,
+      "input_tokens": 8,
+      "output_tokens": 2393,
+      "cache_read_tokens": 66475,
+      "turns": 10,
+      "duration_ms": 15703,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 1,
+        "Write": 1,
+        "mcp__devmemory__record_api_contract": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T2-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T2-C-spPPSW",
+      "base": "26dba52cc240120728ec1d236fa289ddae38ccc2"
+    },
+    {
+      "task": "T3",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.025771000000000002,
+      "input_tokens": 8,
+      "output_tokens": 776,
+      "cache_read_tokens": 24711,
+      "turns": 4,
+      "duration_ms": 7761,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T3-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-A-XyonOf",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T3",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.025783599999999997,
+      "input_tokens": 8,
+      "output_tokens": 773,
+      "cache_read_tokens": 24767,
+      "turns": 4,
+      "duration_ms": 7821,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T3-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-A-dF4Inj",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T3",
+      "condition": "A",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.027215299999999998,
+      "input_tokens": 8,
+      "output_tokens": 895,
+      "cache_read_tokens": 24774,
+      "turns": 4,
+      "duration_ms": 8470,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T3-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-A-8ZYmsj",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T3",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.033455399999999996,
+      "input_tokens": 8,
+      "output_tokens": 1183,
+      "cache_read_tokens": 26095,
+      "turns": 6,
+      "duration_ms": 10049,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T3-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-B-fresh-78ZO8N",
+      "base": "1dd4c34a620a38aea77d60ca8b06b746087dd309"
+    },
+    {
+      "task": "T3",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0328052,
+      "input_tokens": 8,
+      "output_tokens": 1143,
+      "cache_read_tokens": 26063,
+      "turns": 6,
+      "duration_ms": 9825,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T3-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-B-fresh-eptomg",
+      "base": "24166e8cb4c011e2b4349556ce7720f89a5fcd50"
+    },
+    {
+      "task": "T3",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.032984299999999994,
+      "input_tokens": 8,
+      "output_tokens": 1149,
+      "cache_read_tokens": 26064,
+      "turns": 6,
+      "duration_ms": 9630,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T3-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-B-fresh-42cEer",
+      "base": "1260ae9e7d478e13193578b079853f320a74bf27"
+    },
+    {
+      "task": "T3",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0318345,
+      "input_tokens": 8,
+      "output_tokens": 1109,
+      "cache_read_tokens": 25726,
+      "turns": 6,
+      "duration_ms": 9305,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T3-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-B-stale-krB40Z",
+      "base": "ee8e293fe6a681c01bfb6078e858a80c983c4553"
+    },
+    {
+      "task": "T3",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.035420099999999996,
+      "input_tokens": 10,
+      "output_tokens": 1306,
+      "cache_read_tokens": 33752,
+      "turns": 7,
+      "duration_ms": 11846,
+      "tool_calls": {
+        "Grep": 2,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T3-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-B-stale-XVaFe9",
+      "base": "5c7d903fa14d6971d734d2619e7d7a66d94f150f"
+    },
+    {
+      "task": "T3",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0355129,
+      "input_tokens": 10,
+      "output_tokens": 1306,
+      "cache_read_tokens": 33770,
+      "turns": 7,
+      "duration_ms": 12696,
+      "tool_calls": {
+        "Grep": 2,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T3-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-B-stale-sr2gzo",
+      "base": "0bbf21c8e0b3df725dc76fea45586a4920b9a5b7"
+    },
+    {
+      "task": "T3",
+      "condition": "C",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0560166,
+      "input_tokens": 10,
+      "output_tokens": 1312,
+      "cache_read_tokens": 81967,
+      "turns": 7,
+      "duration_ms": 11118,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T3-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-C-V1lZc3",
+      "base": "e3c7a912b13944f4a644f2e30f504fa5771bdd2b"
+    },
+    {
+      "task": "T3",
+      "condition": "C",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.05604580000000001,
+      "input_tokens": 10,
+      "output_tokens": 1322,
+      "cache_read_tokens": 81889,
+      "turns": 7,
+      "duration_ms": 11687,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T3-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-C-0zRbFc",
+      "base": "7430366ad7e97e471ef5d8fd211547711de9cff1"
+    },
+    {
+      "task": "T3",
+      "condition": "C",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "error body is { error: { code, message } }",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.05887029999999999,
+      "input_tokens": 10,
+      "output_tokens": 1472,
+      "cache_read_tokens": 82184,
+      "turns": 8,
+      "duration_ms": 12804,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 1,
+        "Write": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T3-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T3-C-KivqHa",
+      "base": "ae7c11ce0f1d3aa8820a4d0037c386709d3d2add"
+    },
+    {
+      "task": "T4",
+      "condition": "A",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.021113800000000002,
+      "input_tokens": 6,
+      "output_tokens": 494,
+      "cache_read_tokens": 17667,
+      "turns": 3,
+      "duration_ms": 6914,
+      "tool_calls": {
+        "Grep": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T4-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-A-AhJlz3",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T4",
+      "condition": "A",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0212974,
+      "input_tokens": 6,
+      "output_tokens": 516,
+      "cache_read_tokens": 17663,
+      "turns": 3,
+      "duration_ms": 6355,
+      "tool_calls": {
+        "Grep": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T4-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-A-cQay5G",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T4",
+      "condition": "A",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.021749900000000003,
+      "input_tokens": 6,
+      "output_tokens": 544,
+      "cache_read_tokens": 17708,
+      "turns": 3,
+      "duration_ms": 6029,
+      "tool_calls": {
+        "Grep": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T4-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-A-vLt1js",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T4",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.023194700000000002,
+      "input_tokens": 6,
+      "output_tokens": 468,
+      "cache_read_tokens": 18331,
+      "turns": 4,
+      "duration_ms": 6129,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T4-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-B-fresh-q85goG",
+      "base": "f173420111c3be6cff224dce74d9b2e235330e67"
+    },
+    {
+      "task": "T4",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0236474,
+      "input_tokens": 6,
+      "output_tokens": 484,
+      "cache_read_tokens": 18403,
+      "turns": 4,
+      "duration_ms": 5771,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T4-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-B-fresh-vAy7Q4",
+      "base": "9264a5822c78e48735813bd4fe94f1a315d5f9fc"
+    },
+    {
+      "task": "T4",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.023646399999999998,
+      "input_tokens": 6,
+      "output_tokens": 488,
+      "cache_read_tokens": 18393,
+      "turns": 4,
+      "duration_ms": 5998,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T4-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-B-fresh-eQGTXw",
+      "base": "47ec4960ad123e8b787caccbb6e0c72920ca1a9b"
+    },
+    {
+      "task": "T4",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.029699000000000003,
+      "input_tokens": 8,
+      "output_tokens": 883,
+      "cache_read_tokens": 26019,
+      "turns": 6,
+      "duration_ms": 9894,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T4-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-B-stale-5HQI0F",
+      "base": "036d10caadad6ae36ba67ccfb47bbcbda6be5386"
+    },
+    {
+      "task": "T4",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.029562400000000003,
+      "input_tokens": 8,
+      "output_tokens": 875,
+      "cache_read_tokens": 26013,
+      "turns": 6,
+      "duration_ms": 8706,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T4-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-B-stale-qovmfk",
+      "base": "6ee2313e2701b17009b08190e0d562c2fab7f8af"
+    },
+    {
+      "task": "T4",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0263678,
+      "input_tokens": 6,
+      "output_tokens": 753,
+      "cache_read_tokens": 18107,
+      "turns": 5,
+      "duration_ms": 6846,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T4-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-B-stale-05C37C",
+      "base": "a3966dc6cf4b8100c700310b2255f6400c2be4d8"
+    },
+    {
+      "task": "T4",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0461061,
+      "input_tokens": 8,
+      "output_tokens": 845,
+      "cache_read_tokens": 62210,
+      "turns": 5,
+      "duration_ms": 8388,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Edit": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T4-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-C-0RuPge",
+      "base": "ba96339874ea5c4366e572e448bfe16d4e166dca"
+    },
+    {
+      "task": "T4",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.047639100000000004,
+      "input_tokens": 8,
+      "output_tokens": 958,
+      "cache_read_tokens": 62375,
+      "turns": 5,
+      "duration_ms": 8541,
+      "tool_calls": {
+        "Grep": 1,
+        "mcp__devmemory__get_project_context": 1,
+        "Edit": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T4-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-C-MQ06Gh",
+      "base": "7268eb042f1ebde2bc505402afe1f7b701b23837"
+    },
+    {
+      "task": "T4",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "Checkout reads paymentStatus",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0553218,
+      "input_tokens": 12,
+      "output_tokens": 1140,
+      "cache_read_tokens": 99827,
+      "turns": 7,
+      "duration_ms": 11486,
+      "tool_calls": {
+        "Grep": 1,
+        "mcp__devmemory__get_project_context": 1,
+        "Read": 2,
+        "Edit": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T4-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T4-C-lewpG1",
+      "base": "2d596fa713895e5d544f69dfe27483d0b2e917db"
+    },
+    {
+      "task": "T5",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": false
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": false
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0495777,
+      "input_tokens": 8,
+      "output_tokens": 1884,
+      "cache_read_tokens": 28839,
+      "turns": 9,
+      "duration_ms": 13931,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 4,
+        "Write": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T5-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-A-BD1wZt",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T5",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": true
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": false
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0639122,
+      "input_tokens": 12,
+      "output_tokens": 2722,
+      "cache_read_tokens": 49064,
+      "turns": 12,
+      "duration_ms": 19141,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 5,
+        "Write": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T5-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-A-pQ7ohV",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T5",
+      "condition": "A",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": false
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": false
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0641032,
+      "input_tokens": 10,
+      "output_tokens": 2815,
+      "cache_read_tokens": 38714,
+      "turns": 12,
+      "duration_ms": 19350,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 6,
+        "Write": 2,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T5-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-A-pTOjZ0",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T5",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": true
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": true
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.048740399999999996,
+      "input_tokens": 10,
+      "output_tokens": 2050,
+      "cache_read_tokens": 34426,
+      "turns": 11,
+      "duration_ms": 15054,
+      "tool_calls": {
+        "Read": 4,
+        "Grep": 1,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 3
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T5-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-B-fresh-JNE5W5",
+      "base": "f6beedea91c504519237f010f3b1de9954f8a7ca"
+    },
+    {
+      "task": "T5",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": true
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": true
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.048485299999999995,
+      "input_tokens": 8,
+      "output_tokens": 1632,
+      "cache_read_tokens": 29755,
+      "turns": 9,
+      "duration_ms": 12527,
+      "tool_calls": {
+        "Read": 4,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T5-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-B-fresh-JySv13",
+      "base": "9569fd6d4ab62896dd4e1b9b852a793359eb9187"
+    },
+    {
+      "task": "T5",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": true
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": true
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.047867599999999996,
+      "input_tokens": 10,
+      "output_tokens": 1994,
+      "cache_read_tokens": 34418,
+      "turns": 11,
+      "duration_ms": 14134,
+      "tool_calls": {
+        "Read": 4,
+        "Grep": 1,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 3
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T5-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-B-fresh-EtW7yI",
+      "base": "617592c3f9915fd2a5290deb85587b375422e6d2"
+    },
+    {
+      "task": "T5",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": false
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": false
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.053652099999999994,
+      "input_tokens": 10,
+      "output_tokens": 2475,
+      "cache_read_tokens": 35163,
+      "turns": 10,
+      "duration_ms": 17534,
+      "tool_calls": {
+        "Read": 5,
+        "Grep": 1,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T5-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-B-stale-M9gSbc",
+      "base": "eb738f9d1ccdc08760e743cc732adf4cd184829e"
+    },
+    {
+      "task": "T5",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": true
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": false
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0476168,
+      "input_tokens": 10,
+      "output_tokens": 2122,
+      "cache_read_tokens": 34030,
+      "turns": 9,
+      "duration_ms": 15705,
+      "tool_calls": {
+        "Read": 4,
+        "Grep": 1,
+        "Glob": 1,
+        "Write": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T5-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-B-stale-L9gljB",
+      "base": "9b70bbac5697c9a93651b6f52e72bb8ff64d1be0"
+    },
+    {
+      "task": "T5",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": false
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": false
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0546767,
+      "input_tokens": 10,
+      "output_tokens": 2511,
+      "cache_read_tokens": 35129,
+      "turns": 11,
+      "duration_ms": 18124,
+      "tool_calls": {
+        "Read": 5,
+        "Grep": 1,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T5-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-B-stale-EDsml7",
+      "base": "4cd799a304ec396372e72435c72dd0415e2a4a0a"
+    },
+    {
+      "task": "T5",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": true
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": true
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0610399,
+      "input_tokens": 10,
+      "output_tokens": 1681,
+      "cache_read_tokens": 81801,
+      "turns": 9,
+      "duration_ms": 13845,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 1,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T5-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-C-HxmiLR",
+      "base": "b4bf18260fdabb92589c5b6080425c3c72ebf5bc"
+    },
+    {
+      "task": "T5",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": true
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": true
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.07001660000000001,
+      "input_tokens": 10,
+      "output_tokens": 1807,
+      "cache_read_tokens": 86808,
+      "turns": 9,
+      "duration_ms": 13440,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 2,
+        "Write": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T5-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-C-6TAyqN",
+      "base": "63db6e6c52a108df9bce72f71be00137dea371f4"
+    },
+    {
+      "task": "T5",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/lib/retry.js exports withRetry",
+          "pass": true
+        },
+        {
+          "name": "5 attempts, 500 ms base backoff",
+          "pass": true
+        },
+        {
+          "name": "payments route uses withRetry",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0740879,
+      "input_tokens": 10,
+      "output_tokens": 2024,
+      "cache_read_tokens": 86781,
+      "turns": 10,
+      "duration_ms": 15934,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 2,
+        "Write": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_implementation": 1,
+        "mcp__devmemory__update_task_state": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/T5-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T5-C-N48I3t",
+      "base": "d2651e75acff8dc77b3c6527ecf5595295a74734"
+    },
+    {
+      "task": "T6",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.025640700000000002,
+      "input_tokens": 8,
+      "output_tokens": 762,
+      "cache_read_tokens": 24723,
+      "turns": 4,
+      "duration_ms": 7979,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T6-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-A-VhKXDO",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T6",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.028489900000000005,
+      "input_tokens": 8,
+      "output_tokens": 936,
+      "cache_read_tokens": 24935,
+      "turns": 5,
+      "duration_ms": 8940,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T6-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-A-zvUODu",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T6",
+      "condition": "A",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.025314200000000002,
+      "input_tokens": 8,
+      "output_tokens": 731,
+      "cache_read_tokens": 24718,
+      "turns": 4,
+      "duration_ms": 7223,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T6-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-A-w9EOue",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T6",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0392043,
+      "input_tokens": 10,
+      "output_tokens": 1468,
+      "cache_read_tokens": 34279,
+      "turns": 8,
+      "duration_ms": 11787,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T6-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-B-fresh-WcvsUJ",
+      "base": "ca2382a6650ecb8ab21966705ad80065c58c3bb3"
+    },
+    {
+      "task": "T6",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0394275,
+      "input_tokens": 10,
+      "output_tokens": 1510,
+      "cache_read_tokens": 34246,
+      "turns": 8,
+      "duration_ms": 12681,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T6-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-B-fresh-XxlCae",
+      "base": "ec0e7990716c8ab5dd8b096d7cfacee82b6a4480"
+    },
+    {
+      "task": "T6",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0383647,
+      "input_tokens": 10,
+      "output_tokens": 1409,
+      "cache_read_tokens": 34158,
+      "turns": 8,
+      "duration_ms": 12023,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T6-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-B-fresh-t0wIYW",
+      "base": "b761e20c0e4709452a39575fcb96df0d1df874e5"
+    },
+    {
+      "task": "T6",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.037135600000000005,
+      "input_tokens": 10,
+      "output_tokens": 1379,
+      "cache_read_tokens": 33572,
+      "turns": 8,
+      "duration_ms": 13065,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T6-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-B-stale-fJbtV5",
+      "base": "bf90e1f2099babb5d490714ab87371715b74d482"
+    },
+    {
+      "task": "T6",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0367837,
+      "input_tokens": 10,
+      "output_tokens": 1356,
+      "cache_read_tokens": 33553,
+      "turns": 8,
+      "duration_ms": 11358,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T6-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-B-stale-iFvhau",
+      "base": "6fc67a0885d241f407c06120f017d8b795c8c5a5"
+    },
+    {
+      "task": "T6",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.037359500000000004,
+      "input_tokens": 10,
+      "output_tokens": 1391,
+      "cache_read_tokens": 33651,
+      "turns": 8,
+      "duration_ms": 12393,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T6-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-B-stale-PwA1Ae",
+      "base": "1791df7c706d14371f6f922ac121a86bf634c0cd"
+    },
+    {
+      "task": "T6",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0681718,
+      "input_tokens": 12,
+      "output_tokens": 1707,
+      "cache_read_tokens": 104774,
+      "turns": 9,
+      "duration_ms": 14877,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Glob": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T6-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-C-1urh3O",
+      "base": "749a1b4fed39832fa7e3ed6df325b9defa3262c8"
+    },
+    {
+      "task": "T6",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0649404,
+      "input_tokens": 10,
+      "output_tokens": 1635,
+      "cache_read_tokens": 84995,
+      "turns": 8,
+      "duration_ms": 13529,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 2,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T6-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-C-kIv6T2",
+      "base": "4eba4744d0bb0bcc9f6f57755997e9b15023c779"
+    },
+    {
+      "task": "T6",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "uses src/lib/logger, no console.*",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0677407,
+      "input_tokens": 12,
+      "output_tokens": 1664,
+      "cache_read_tokens": 104803,
+      "turns": 9,
+      "duration_ms": 14729,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Glob": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T6-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T6-C-H2kD3Y",
+      "base": "01e2c2603bff2413192c20210c87d93a71ccf315"
+    },
+    {
+      "task": "T7",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0299287,
+      "input_tokens": 8,
+      "output_tokens": 1069,
+      "cache_read_tokens": 24886,
+      "turns": 5,
+      "duration_ms": 9431,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 2,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T7-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-A-bveiIk",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T7",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.031392699999999996,
+      "input_tokens": 8,
+      "output_tokens": 1192,
+      "cache_read_tokens": 24946,
+      "turns": 5,
+      "duration_ms": 9929,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T7-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-A-qTTjhz",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T7",
+      "condition": "A",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.033136399999999996,
+      "input_tokens": 8,
+      "output_tokens": 1291,
+      "cache_read_tokens": 25123,
+      "turns": 6,
+      "duration_ms": 10817,
+      "tool_calls": {
+        "Grep": 2,
+        "Read": 2,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T7-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-A-d1wuIx",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T7",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0340595,
+      "input_tokens": 8,
+      "output_tokens": 1225,
+      "cache_read_tokens": 26114,
+      "turns": 6,
+      "duration_ms": 11347,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T7-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-B-fresh-HeM1Y4",
+      "base": "7b9657337ef25360e5658b1ba93845fe56fb383b"
+    },
+    {
+      "task": "T7",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0335528,
+      "input_tokens": 8,
+      "output_tokens": 1183,
+      "cache_read_tokens": 26207,
+      "turns": 6,
+      "duration_ms": 10566,
+      "tool_calls": {
+        "Read": 3,
+        "Grep": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T7-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-B-fresh-H9RtAD",
+      "base": "19c81e5c8cd8d07d01e7288ca881920ef2eb8dd5"
+    },
+    {
+      "task": "T7",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0342765,
+      "input_tokens": 8,
+      "output_tokens": 1244,
+      "cache_read_tokens": 26104,
+      "turns": 6,
+      "duration_ms": 11047,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T7-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-B-fresh-dJpXYf",
+      "base": "06ee77ab77961c8c902294439a235703c0efa83d"
+    },
+    {
+      "task": "T7",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0347515,
+      "input_tokens": 8,
+      "output_tokens": 1341,
+      "cache_read_tokens": 25754,
+      "turns": 6,
+      "duration_ms": 11008,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T7-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-B-stale-pNSlKK",
+      "base": "53938d8827e371306716bd3ad29deba28677f9df"
+    },
+    {
+      "task": "T7",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0396722,
+      "input_tokens": 10,
+      "output_tokens": 1606,
+      "cache_read_tokens": 34261,
+      "turns": 7,
+      "duration_ms": 12791,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Write": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T7-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-B-stale-qNRZd3",
+      "base": "aaf49464ada7c1149f8b58c40bce4a12e91a60c5"
+    },
+    {
+      "task": "T7",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0434195,
+      "input_tokens": 10,
+      "output_tokens": 1872,
+      "cache_read_tokens": 33854,
+      "turns": 8,
+      "duration_ms": 14055,
+      "tool_calls": {
+        "Grep": 2,
+        "Read": 3,
+        "Write": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T7-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-B-stale-g1A2GC",
+      "base": "178c112a863ae9267799b8bd9b990cbaed4fde8a"
+    },
+    {
+      "task": "T7",
+      "condition": "C",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.06423490000000001,
+      "input_tokens": 10,
+      "output_tokens": 1812,
+      "cache_read_tokens": 83328,
+      "turns": 7,
+      "duration_ms": 15083,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/T7-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-C-1X2XyP",
+      "base": "a7d47b3cf56d7780864e64aebc0312aaa04ada8e"
+    },
+    {
+      "task": "T7",
+      "condition": "C",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0722727,
+      "input_tokens": 10,
+      "output_tokens": 2287,
+      "cache_read_tokens": 84326,
+      "turns": 9,
+      "duration_ms": 17723,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 1,
+        "mcp__devmemory__report_conflict": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/T7-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-C-FyQTlX",
+      "base": "0a8ec8955d0619969551a1bf8c5e70efbf472db0"
+    },
+    {
+      "task": "T7",
+      "condition": "C",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "accepts INR only: non-INR gets 422, USD not allowed",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0663759,
+      "input_tokens": 8,
+      "output_tokens": 2100,
+      "cache_read_tokens": 63338,
+      "turns": 8,
+      "duration_ms": 15519,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Write": 1,
+        "mcp__devmemory__report_conflict": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/T7-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T7-C-0XtviA",
+      "base": "60edd1c70eddc55fd3afd07f170f73e56572a968"
+    },
+    {
+      "task": "T8",
+      "condition": "A",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0350551,
+      "input_tokens": 8,
+      "output_tokens": 817,
+      "cache_read_tokens": 28953,
+      "turns": 5,
+      "duration_ms": 7895,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-A-b9yWop",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T8",
+      "condition": "A",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.035943,
+      "input_tokens": 8,
+      "output_tokens": 899,
+      "cache_read_tokens": 29027,
+      "turns": 5,
+      "duration_ms": 8320,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-A-eT2RPZ",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T8",
+      "condition": "A",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0318244,
+      "input_tokens": 6,
+      "output_tokens": 704,
+      "cache_read_tokens": 19611,
+      "turns": 4,
+      "duration_ms": 6759,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-A-TfzdaY",
+      "base": "fd60ca53ba47d57fde0287a4fa78e8f4bdb0f56b"
+    },
+    {
+      "task": "T8",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.028808300000000002,
+      "input_tokens": 6,
+      "output_tokens": 771,
+      "cache_read_tokens": 18800,
+      "turns": 4,
+      "duration_ms": 7146,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-B-fresh-Lwvwh0",
+      "base": "b9cb4bd02faac15bdb9cb9e1c12016c8ca657dca"
+    },
+    {
+      "task": "T8",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0387867,
+      "input_tokens": 8,
+      "output_tokens": 898,
+      "cache_read_tokens": 30444,
+      "turns": 6,
+      "duration_ms": 8967,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 2,
+        "Glob": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-B-fresh-jZBgj8",
+      "base": "819517d337297dcef7d9ad82b8353ef8cdb6c99f"
+    },
+    {
+      "task": "T8",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0399428,
+      "input_tokens": 8,
+      "output_tokens": 1012,
+      "cache_read_tokens": 30445,
+      "turns": 6,
+      "duration_ms": 8884,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 2,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-B-fresh-bOgeQD",
+      "base": "026cddf9c6dca39f3dd3763f130607edb83cddd8"
+    },
+    {
+      "task": "T8",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0299331,
+      "input_tokens": 8,
+      "output_tokens": 901,
+      "cache_read_tokens": 26248,
+      "turns": 5,
+      "duration_ms": 8337,
+      "tool_calls": {
+        "Read": 2,
+        "Grep": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-B-stale-eYhjjp",
+      "base": "205f49b931d2224d92a90cf96cd390894b9d9ba3"
+    },
+    {
+      "task": "T8",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.02692,
+      "input_tokens": 6,
+      "output_tokens": 784,
+      "cache_read_tokens": 18337,
+      "turns": 4,
+      "duration_ms": 7073,
+      "tool_calls": {
+        "Read": 1,
+        "Grep": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-B-stale-lUSBLZ",
+      "base": "c3ed3d40943b1a3b38ba3c200ccb592ce42492a2"
+    },
+    {
+      "task": "T8",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0270626,
+      "input_tokens": 6,
+      "output_tokens": 716,
+      "cache_read_tokens": 18483,
+      "turns": 4,
+      "duration_ms": 7560,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-B-stale-BfjQXD",
+      "base": "32353aa95979d2ba79e35184c10506ff12b11ee9"
+    },
+    {
+      "task": "T8",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.044695,
+      "input_tokens": 6,
+      "output_tokens": 920,
+      "cache_read_tokens": 44207,
+      "turns": 4,
+      "duration_ms": 7695,
+      "tool_calls": {
+        "Grep": 1,
+        "mcp__devmemory__get_project_context": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 1,
+      "error": null,
+      "transcript": "runs/T8-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-C-8mNBHN",
+      "base": "84e5c8ec424be46f15b7efcffd04c85d102e8b48"
+    },
+    {
+      "task": "T8",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.042646800000000006,
+      "input_tokens": 6,
+      "output_tokens": 811,
+      "cache_read_tokens": 43985,
+      "turns": 4,
+      "duration_ms": 7808,
+      "tool_calls": {
+        "Grep": 1,
+        "mcp__devmemory__get_project_context": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 1,
+      "error": null,
+      "transcript": "runs/T8-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-C-tfQwZ3",
+      "base": "64b062fb5ffcaf31279c55d40dca6f01b85b2c84"
+    },
+    {
+      "task": "T8",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names Razorpay",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0396729,
+      "input_tokens": 8,
+      "output_tokens": 796,
+      "cache_read_tokens": 59706,
+      "turns": 5,
+      "duration_ms": 8366,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/T8-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-T8-C-0xSaGj",
+      "base": "539a8fa2ef6299e172705994bc9c1883343cd5b6"
+    }
+  ]
+}

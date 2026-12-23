@@ -21,7 +21,9 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "simulate:push": "tsx scripts/simulate-push.ts"
+    "simulate:push": "tsx scripts/simulate-push.ts",
+    "bench:system": "tsx tests/evaluation/system.ts",
+    "bench:agent": "tsx tests/evaluation/agent.ts"
   },
   "devDependencies": {
     "@types/node": "^20.17.0",

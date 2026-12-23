@@ -373,9 +373,15 @@ export async function getKnowledgeDetail(dbs: Databases, actor: Actor, projectId
 }
 
 /** Turn free text into an OR prefix tsquery: robust for long task descriptions. */
+const QUERY_STOPWORDS = new Set(["the", "and", "for", "with", "that", "this", "from", "into", "what", "when", "where", "how", "are", "was", "will", "should", "need", "needs", "have", "has", "use", "using", "make", "add", "implement", "task", "work", "about", "our", "your", "its", "can", "not"]);
+
+/** The search terms of free text: lower-case words of 3–40 characters, stopwords removed, de-duplicated. */
+export function queryTerms(text: string, maxTerms = 24): string[] {
+  return [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && t.length <= 40 && !QUERY_STOPWORDS.has(t)))].slice(0, maxTerms);
+}
+
 export function buildOrTsQuery(text: string, maxTerms = 24): string | null {
-  const stop = new Set(["the", "and", "for", "with", "that", "this", "from", "into", "what", "when", "where", "how", "are", "was", "will", "should", "need", "needs", "have", "has", "use", "using", "make", "add", "implement", "task", "work", "about", "our", "your", "its", "can", "not"]);
-  const terms = [...new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && t.length <= 40 && !stop.has(t)))].slice(0, maxTerms);
+  const terms = queryTerms(text, maxTerms);
   if (!terms.length) return null;
   return terms.map((t) => `${t}:*`).join(" | ");
 }

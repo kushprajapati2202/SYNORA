@@ -189,6 +189,29 @@ See [.env.example](.env.example). The settings that matter most:
 | `TRUST_PROXY` | How many proxy hops may report the client IP. Leave empty locally; use `2` for Cloud Run behind the load balancer |
 | `REDIS_URL` | Optional shared rate-limit store when running several API instances |
 
+## Benchmark
+
+Fresh Claude Code sessions (Sonnet 5.5) were given continuation tasks under four conditions. On a **held-out** scenario, written separately and not used for tuning (7 tasks × 3 trials):
+
+| What the agent had | Tasks passed |
+|---|---|
+| Repository only | 10/21 (48%) |
+| Repository + notes that had fallen behind | 12/21 (57%) |
+| **Repository + DevMemory over MCP** | **21/21 (100%)** |
+| Repository + notes kept perfectly current by hand | 21/21 (100%) |
+
+DevMemory matched perfectly kept notes without anyone keeping them; it did not beat them. When the user said a recorded decision had changed, agents followed the user and filed a conflict on the old record.
+
+The first run on the development scenario scored DevMemory at 18/24. It exposed a ranking bug, and showed that agents overrode recorded client constraints. Both were fixed and re-measured. The first ranking fix turned out to be overfitted: it was slightly worse on the held-out retrieval set.
+
+DevMemory still has weaknesses:
+
+- It costs more per task: $0.083, against $0.056 with no memory.
+- Stale detection scores 77.8% precision and 77.8% recall on 14 labelled commit scenarios.
+- On held-out retrieval, it covers 75% of required facts at 28% precision. That beats full-text search (67% / 26%), but the original ranking covered 81%.
+
+Methodology, every fix, failures, scoring corrections and raw transcripts: [docs/benchmark.md](docs/benchmark.md). To re-run: `npm run bench:system` (free, deterministic) or `npm run bench:agent -- --scenario heldout` (uses Claude Code).
+
 ## Deploying
 
 - **Container images:** `infra/docker/Dockerfile` builds the `api`, `worker`, `migrate` and `web` images.

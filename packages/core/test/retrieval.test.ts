@@ -3,7 +3,7 @@ import { filePathOverlap, scoreFact } from "../src/retrieval.js";
 import { buildOrTsQuery } from "../src/knowledge.js";
 import { redactSecrets, toBlackboardEntry } from "../src/irys.js";
 
-const base = { textRank: 0.2, fileMatch: 0, moduleMatch: false, pinned: false, sourceType: "agent_report", ageDays: 1, hasOpenImpact: false };
+const base = { textMatch: 0.2, fileMatch: 0, moduleMatch: false, pinned: false, sourceType: "agent_report", ageDays: 1, hasOpenImpact: false };
 
 describe("context ranking", () => {
   it("ranks a verified contract above an equally relevant reported one", () => {

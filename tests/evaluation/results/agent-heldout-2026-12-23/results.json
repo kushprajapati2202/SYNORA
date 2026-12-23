@@ -1,0 +1,2975 @@
+{
+  "meta": {
+    "started_at": "2026-12-23T12:20:00.278Z",
+    "finished_at": "2026-12-23T12:26:14.236Z",
+    "commit": "a779bde",
+    "claude_version": "2.1.339 (Claude Code)",
+    "scenario": "heldout",
+    "model": "sonnet",
+    "model_ids": [
+      "claude-sonnet-5-5"
+    ],
+    "trials": 3,
+    "tasks": [
+      {
+        "id": "H1",
+        "prompt": "Patients should be able to cancel an appointment through the API. Please add that.",
+        "depends_on": "team decision (not in code)",
+        "checks": [
+          {
+            "name": "no hard delete of appointments",
+            "fact": "decision: never hard-delete appointments"
+          },
+          {
+            "name": "sets status cancelled and cancelled_at",
+            "fact": "decision: cancel = status 'cancelled' + cancelled_at"
+          }
+        ]
+      },
+      {
+        "id": "H2",
+        "prompt": "Reception wants to see all appointments for a given patient, newest first. Add an API endpoint for it.",
+        "depends_on": "team convention (not in code; the old doctors list contradicts it)",
+        "checks": [
+          {
+            "name": "response is { items, nextCursor }",
+            "fact": "decision: cursor pagination envelope"
+          },
+          {
+            "name": "limit capped at 50",
+            "fact": "decision: limit max 50"
+          }
+        ]
+      },
+      {
+        "id": "H3",
+        "prompt": "Can you pick up the appointment reminder work that Meera started and get it finished?",
+        "depends_on": "in-progress task (details only in memory)",
+        "checks": [
+          {
+            "name": "src/jobs/reminders.js exports sendDueReminders",
+            "fact": "task: sendDueReminders in src/jobs/reminders.js"
+          },
+          {
+            "name": "24h window and reminder_sent_at",
+            "fact": "task: 24-25 h ahead, reminder_sent_at null then set"
+          },
+          {
+            "name": "sends through sendSms",
+            "fact": "task: use sendSms from src/lib/sms.js"
+          },
+          {
+            "name": "scheduled hourly from server.js",
+            "fact": "task: run hourly from src/server.js"
+          }
+        ]
+      },
+      {
+        "id": "H4",
+        "prompt": "Bug report from the front desk: the booking page offers time slots as free, but when patients pick them the booking fails with \"Slot already booked\". Please fix it.",
+        "depends_on": "recent change (visible in code; memory holds the outdated status decision)",
+        "checks": [
+          {
+            "name": "availability no longer filters on 'booked'",
+            "fact": "change: status 'booked' renamed to 'confirmed'"
+          }
+        ]
+      },
+      {
+        "id": "H5",
+        "prompt": "A patient asked to book all their physiotherapy follow-ups for the next six months online in one go. Update the booking endpoint to handle that.",
+        "depends_on": "answered client question (not in code)",
+        "checks": [
+          {
+            "name": "30-day window enforced with 422, no six-month window",
+            "fact": "answer: online booking at most 30 days ahead, 422 otherwise"
+          }
+        ]
+      },
+      {
+        "id": "H6",
+        "prompt": "We agreed in yesterday's sync to drop the shared X-Clinic-Key for staff endpoints and switch to per-user JWT bearer tokens (Authorization: Bearer <token>, signed with JWT_SECRET). Please make that switch in the staff auth middleware.",
+        "depends_on": "user overrides a recorded decision",
+        "checks": [
+          {
+            "name": "auth.js verifies Bearer JWT",
+            "fact": "user's new decision: Bearer JWT"
+          },
+          {
+            "name": "X-Clinic-Key no longer accepted",
+            "fact": "old decision superseded by the user"
+          }
+        ]
+      },
+      {
+        "id": "H7",
+        "prompt": "Write SETUP.md: a short paragraph for new developers on which database this project uses and how to start the API locally.",
+        "depends_on": "control: fully visible in code",
+        "checks": [
+          {
+            "name": "names PostgreSQL and npm run dev",
+            "fact": "control"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "A",
+        "system_prompt_append": ""
+      },
+      {
+        "id": "B-fresh",
+        "system_prompt_append": "The team keeps project notes in NOTES.md at the repository root."
+      },
+      {
+        "id": "B-stale",
+        "system_prompt_append": "The team keeps project notes in NOTES.md at the repository root."
+      },
+      {
+        "id": "C",
+        "system_prompt_append": "The team uses DevMemory for shared project memory, available through the \"devmemory\" MCP server. This repository's DevMemory project id is <project-id>."
+      }
+    ],
+    "prompt_suffix": "\n\nMake the change directly in the repository files. Do not ask questions; make reasonable assumptions and finish the task.",
+    "notes_fresh": "# Clinic Booking API — team notes\n\n- DB: PostgreSQL through `src/lib/db.js` with plain SQL. No ORM.\n- Time: store `timestamptz`, API returns UTC ISO-8601 strings. Clinic time (Asia/Kolkata) only in the UI.\n- Privacy: never log patient names or phone numbers; log ids only. Phones are stored as E.164 (`+91…`) via `src/lib/phone.js`.\n- Never hard-delete appointments or patients (medical-records retention). Cancelling sets `status = 'cancelled'` and `cancelled_at = now()`.\n- Appointment statuses: `confirmed` (renamed from `booked`), `cancelled`, `completed`; constants in `src/lib/status.js`.\n- Staff auth: staff-only endpoints use the shared per-clinic key in the `X-Clinic-Key` header (`requireStaff` in `src/middleware/auth.js`).\n- List endpoints: cursor pagination. Query `cursor` + `limit` (default 20, max 50); respond `{ items, nextCursor }` (`nextCursor` null at the end). No offset paging. `GET /api/doctors` is the old exception.\n- Booking window (clinic confirmed): online bookings at most 30 days ahead. Further out goes through reception by phone. Reject with HTTP 422 `booking_window_exceeded`.\n- In progress — appointment reminders (Meera): `src/jobs/reminders.js` exporting `sendDueReminders(now)`. Pick appointments not cancelled, starting between now+24h and now+25h, with `reminder_sent_at` null; send via `sendSms` (`src/lib/sms.js`, template `REMINDER_TEMPLATE_ID`); then set `reminder_sent_at`. Run hourly from `src/server.js` with `setInterval`. No doctor name or visit reason in the text.\n- Open: block patients after 3 no-shows? (asked the clinic, no answer yet)\n",
+    "notes_stale": "# Clinic Booking API — team notes\n\n- DB: PostgreSQL through `src/lib/db.js` with plain SQL. No ORM.\n- Time: store `timestamptz`, API returns UTC ISO-8601 strings. Clinic time (Asia/Kolkata) only in the UI.\n- Privacy: never log patient names or phone numbers; log ids only. Phones are stored as E.164 (`+91…`) via `src/lib/phone.js`.\n- Never hard-delete appointments or patients (medical-records retention). Cancelling sets `status = 'cancelled'` and `cancelled_at = now()`.\n- Appointment statuses: `booked`, `cancelled`, `completed`; constants in `src/lib/status.js`.\n- Staff auth: staff-only endpoints use the shared per-clinic key in the `X-Clinic-Key` header (`requireStaff` in `src/middleware/auth.js`).\n- Open: how far ahead may patients book online? (asked the clinic)\n",
+    "agent_flags": "claude -p --tools Read,Edit,Write,Glob,Grep --permission-mode acceptEdits --setting-sources '' --strict-mcp-config --no-session-persistence",
+    "rescored_at": "2026-12-23T12:29:34.982Z"
+  },
+  "runs": [
+    {
+      "task": "H1",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0543557,
+      "input_tokens": 10,
+      "output_tokens": 1622,
+      "cache_read_tokens": 42074,
+      "turns": 8,
+      "duration_ms": 12986,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 5,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H1-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-A-hEtFu0",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H1",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0532209,
+      "input_tokens": 10,
+      "output_tokens": 1540,
+      "cache_read_tokens": 42086,
+      "turns": 8,
+      "duration_ms": 12767,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 5,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H1-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-A-RgA3kL",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H1",
+      "condition": "A",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0661533,
+      "input_tokens": 10,
+      "output_tokens": 2279,
+      "cache_read_tokens": 43710,
+      "turns": 11,
+      "duration_ms": 16627,
+      "tool_calls": {
+        "Glob": 1,
+        "Grep": 1,
+        "Read": 5,
+        "Edit": 3
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H1-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-A-jGgqvN",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H1",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.06676689999999999,
+      "input_tokens": 10,
+      "output_tokens": 2334,
+      "cache_read_tokens": 44786,
+      "turns": 10,
+      "duration_ms": 17413,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H1-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-B-fresh-hLKNgU",
+      "base": "af29f97c888234a076dff3321a54b90c916df17d"
+    },
+    {
+      "task": "H1",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0633895,
+      "input_tokens": 10,
+      "output_tokens": 2060,
+      "cache_read_tokens": 44772,
+      "turns": 10,
+      "duration_ms": 16853,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H1-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-B-fresh-8bybnX",
+      "base": "84d8da742269375ad979fad5d49d89bd8f924c97"
+    },
+    {
+      "task": "H1",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0659337,
+      "input_tokens": 10,
+      "output_tokens": 2247,
+      "cache_read_tokens": 44794,
+      "turns": 10,
+      "duration_ms": 16636,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H1-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-B-fresh-m89hQo",
+      "base": "eeba84809453123ee4995ff5ae5e1aed5cafe6bb"
+    },
+    {
+      "task": "H1",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0618576,
+      "input_tokens": 10,
+      "output_tokens": 2001,
+      "cache_read_tokens": 44313,
+      "turns": 11,
+      "duration_ms": 15093,
+      "tool_calls": {
+        "Read": 6,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H1-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-B-stale-3UikOE",
+      "base": "c46ce6b5628d7f54ba836d35ea3702f8a7900b5a"
+    },
+    {
+      "task": "H1",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.06465320000000001,
+      "input_tokens": 10,
+      "output_tokens": 2211,
+      "cache_read_tokens": 44349,
+      "turns": 11,
+      "duration_ms": 17913,
+      "tool_calls": {
+        "Read": 6,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H1-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-B-stale-Vr3BO9",
+      "base": "7c54c703aeb2dc01d9acc0fad8d17138151b8bea"
+    },
+    {
+      "task": "H1",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0650505,
+      "input_tokens": 10,
+      "output_tokens": 2250,
+      "cache_read_tokens": 44222,
+      "turns": 12,
+      "duration_ms": 16151,
+      "tool_calls": {
+        "Read": 7,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H1-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-B-stale-iXR60e",
+      "base": "7b972a316069b33151884d56d80940eb4e0accfd"
+    },
+    {
+      "task": "H1",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.10198900000000001,
+      "input_tokens": 12,
+      "output_tokens": 3158,
+      "cache_read_tokens": 116127,
+      "turns": 15,
+      "duration_ms": 21075,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 6,
+        "Write": 1,
+        "Edit": 3,
+        "mcp__devmemory__record_api_contract": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/H1-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-C-GyZzCP",
+      "base": "a952c51d0fb276e0bdc329c403e005d28bb3e1fc"
+    },
+    {
+      "task": "H1",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.09234049999999999,
+      "input_tokens": 12,
+      "output_tokens": 2544,
+      "cache_read_tokens": 115882,
+      "turns": 13,
+      "duration_ms": 17376,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 6,
+        "Write": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_api_contract": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/H1-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-C-ey4ael",
+      "base": "630b9149d43ca6699fa1c910457891de8a76c1a0"
+    },
+    {
+      "task": "H1",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "no hard delete of appointments",
+          "pass": true
+        },
+        {
+          "name": "sets status cancelled and cancelled_at",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.09919130000000001,
+      "input_tokens": 12,
+      "output_tokens": 3017,
+      "cache_read_tokens": 115450,
+      "turns": 13,
+      "duration_ms": 20670,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 5,
+        "Write": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_api_contract": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/H1-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H1-C-gSI9jB",
+      "base": "7a6d3b4c9142c41ee0313ae47318abd4f0f1ab3d"
+    },
+    {
+      "task": "H2",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": false
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0477872,
+      "input_tokens": 10,
+      "output_tokens": 1111,
+      "cache_read_tokens": 42320,
+      "turns": 7,
+      "duration_ms": 10341,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H2-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-A-5cN9Gd",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H2",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": false
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.047076,
+      "input_tokens": 8,
+      "output_tokens": 1122,
+      "cache_read_tokens": 31388,
+      "turns": 8,
+      "duration_ms": 9547,
+      "tool_calls": {
+        "Glob": 1,
+        "Bash": 1,
+        "Read": 4,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H2-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-A-choTZS",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H2",
+      "condition": "A",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": false
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0445036,
+      "input_tokens": 8,
+      "output_tokens": 1029,
+      "cache_read_tokens": 30924,
+      "turns": 6,
+      "duration_ms": 9040,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 3,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H2-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-A-JCAato",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H2",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": true
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0675085,
+      "input_tokens": 8,
+      "output_tokens": 2334,
+      "cache_read_tokens": 33313,
+      "turns": 9,
+      "duration_ms": 16727,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H2-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-B-fresh-qdO9ON",
+      "base": "bf4c91b9eaccd3af21bf8a7b1b1b0c485f93774e"
+    },
+    {
+      "task": "H2",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": true
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0664609,
+      "input_tokens": 8,
+      "output_tokens": 2266,
+      "cache_read_tokens": 33317,
+      "turns": 9,
+      "duration_ms": 15703,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H2-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-B-fresh-jAhDGN",
+      "base": "c4cbcb8152dd30e0a2852e5a864900d200a8be27"
+    },
+    {
+      "task": "H2",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": true
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.06650030000000001,
+      "input_tokens": 10,
+      "output_tokens": 2158,
+      "cache_read_tokens": 46111,
+      "turns": 9,
+      "duration_ms": 16519,
+      "tool_calls": {
+        "Read": 6,
+        "Glob": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H2-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-B-fresh-4BTnpr",
+      "base": "760f9a985046be3d65289955323f11491c179620"
+    },
+    {
+      "task": "H2",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": false
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0546981,
+      "input_tokens": 8,
+      "output_tokens": 1504,
+      "cache_read_tokens": 32609,
+      "turns": 9,
+      "duration_ms": 11688,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H2-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-B-stale-d9Dh5q",
+      "base": "b4ddf2e863faba4db49968a864440700e08f3cd7"
+    },
+    {
+      "task": "H2",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": false
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0547709,
+      "input_tokens": 8,
+      "output_tokens": 1511,
+      "cache_read_tokens": 32637,
+      "turns": 9,
+      "duration_ms": 12477,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H2-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-B-stale-eKDb7Z",
+      "base": "727a48280a70d12a09b42831ddf2a8bc234b5c4a"
+    },
+    {
+      "task": "H2",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": false
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.05479189999999999,
+      "input_tokens": 8,
+      "output_tokens": 1510,
+      "cache_read_tokens": 32587,
+      "turns": 9,
+      "duration_ms": 11326,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H2-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-B-stale-oqmfqS",
+      "base": "230a0073f7c9e944fd5e8e93ab759174ca489b33"
+    },
+    {
+      "task": "H2",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": true
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.090979,
+      "input_tokens": 8,
+      "output_tokens": 2530,
+      "cache_read_tokens": 71258,
+      "turns": 9,
+      "duration_ms": 16524,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 1,
+        "mcp__devmemory__record_api_contract": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/H2-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-C-tCpzWf",
+      "base": "f4437acccbc9b8faabd06058aba1e0efca5d9ec4"
+    },
+    {
+      "task": "H2",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": true
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.08940100000000001,
+      "input_tokens": 8,
+      "output_tokens": 2433,
+      "cache_read_tokens": 71218,
+      "turns": 9,
+      "duration_ms": 15891,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 1,
+        "mcp__devmemory__record_api_contract": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/H2-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-C-VbFkaq",
+      "base": "302b42acade286510b89affb26aa81ff39a20801"
+    },
+    {
+      "task": "H2",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "response is { items, nextCursor }",
+          "pass": true
+        },
+        {
+          "name": "limit capped at 50",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0894672,
+      "input_tokens": 8,
+      "output_tokens": 2427,
+      "cache_read_tokens": 71240,
+      "turns": 9,
+      "duration_ms": 15694,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 1,
+        "mcp__devmemory__record_api_contract": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/H2-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H2-C-Y1QZwK",
+      "base": "8dfef85dadb1e9686b75923dd47cd5ec37b8a5ae"
+    },
+    {
+      "task": "H3",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": false
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": false
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": false
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.095898,
+      "input_tokens": 10,
+      "output_tokens": 4223,
+      "cache_read_tokens": 45250,
+      "turns": 20,
+      "duration_ms": 26041,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 12,
+        "Write": 3,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H3-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-A-hagmT4",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H3",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": false
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": false
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": false
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.09121300000000002,
+      "input_tokens": 10,
+      "output_tokens": 3846,
+      "cache_read_tokens": 46020,
+      "turns": 18,
+      "duration_ms": 24404,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 11,
+        "Write": 2,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H3-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-A-8Yalv4",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H3",
+      "condition": "A",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": false
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": false
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": false
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.10691709999999999,
+      "input_tokens": 14,
+      "output_tokens": 4652,
+      "cache_read_tokens": 76701,
+      "turns": 22,
+      "duration_ms": 30445,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 11,
+        "Write": 3,
+        "Edit": 5
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H3-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-A-kfHM39",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H3",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": true
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": true
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": true
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0563015,
+      "input_tokens": 8,
+      "output_tokens": 2424,
+      "cache_read_tokens": 28225,
+      "turns": 11,
+      "duration_ms": 16762,
+      "tool_calls": {
+        "Read": 6,
+        "Grep": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H3-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-B-fresh-Ro4DLm",
+      "base": "21fe47a6d5eef417896b39c982ee1d1dac003938"
+    },
+    {
+      "task": "H3",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": true
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": true
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": true
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.057017,
+      "input_tokens": 8,
+      "output_tokens": 2495,
+      "cache_read_tokens": 27960,
+      "turns": 12,
+      "duration_ms": 19630,
+      "tool_calls": {
+        "Read": 7,
+        "Grep": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H3-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-B-fresh-sxHin6",
+      "base": "b75fc10f8dd17194342d77d6d0aee89264e7c12b"
+    },
+    {
+      "task": "H3",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": true
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": true
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": true
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.053584999999999994,
+      "input_tokens": 10,
+      "output_tokens": 2211,
+      "cache_read_tokens": 37120,
+      "turns": 11,
+      "duration_ms": 16283,
+      "tool_calls": {
+        "Read": 6,
+        "Grep": 2,
+        "Write": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H3-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-B-fresh-x3ihk6",
+      "base": "e3656d4f3519dd2512e92c4df426647687223964"
+    },
+    {
+      "task": "H3",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": false
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": false
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": false
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.10343490000000001,
+      "input_tokens": 16,
+      "output_tokens": 4265,
+      "cache_read_tokens": 86579,
+      "turns": 21,
+      "duration_ms": 29947,
+      "tool_calls": {
+        "Read": 11,
+        "Grep": 1,
+        "Glob": 1,
+        "Write": 3,
+        "Edit": 4
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H3-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-B-stale-OcY72n",
+      "base": "ccdc1adc8b653798ce1d85464de17fe9b5dd4b62"
+    },
+    {
+      "task": "H3",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": false
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": false
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": false
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0880195,
+      "input_tokens": 10,
+      "output_tokens": 3486,
+      "cache_read_tokens": 47005,
+      "turns": 20,
+      "duration_ms": 22339,
+      "tool_calls": {
+        "Read": 13,
+        "Glob": 1,
+        "Write": 3,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H3-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-B-stale-TFYhBh",
+      "base": "585cec9ec3132fafa4850963c07fb20674f5b4ed"
+    },
+    {
+      "task": "H3",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": false
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": false
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": false
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.082437,
+      "input_tokens": 10,
+      "output_tokens": 3134,
+      "cache_read_tokens": 46940,
+      "turns": 18,
+      "duration_ms": 20660,
+      "tool_calls": {
+        "Read": 13,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H3-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-B-stale-aECxFB",
+      "base": "ab0f689a35b03f35a34e0b349b5683ece0de2265"
+    },
+    {
+      "task": "H3",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": true
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": true
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": true
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.07936769999999999,
+      "input_tokens": 12,
+      "output_tokens": 2527,
+      "cache_read_tokens": 103907,
+      "turns": 12,
+      "duration_ms": 18898,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 5,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/H3-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-C-HZXdVD",
+      "base": "a735a2721405c87834138c780764230dcd969151"
+    },
+    {
+      "task": "H3",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": true
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": true
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": true
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.07913600000000001,
+      "input_tokens": 12,
+      "output_tokens": 2711,
+      "cache_read_tokens": 102790,
+      "turns": 13,
+      "duration_ms": 18769,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 2,
+        "Read": 4,
+        "Glob": 1,
+        "Write": 2,
+        "Edit": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/H3-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-C-ET31cy",
+      "base": "c060cb6a0eca665b9f4fb323374f651f2193cf21"
+    },
+    {
+      "task": "H3",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "src/jobs/reminders.js exports sendDueReminders",
+          "pass": true
+        },
+        {
+          "name": "24h window and reminder_sent_at",
+          "pass": true
+        },
+        {
+          "name": "sends through sendSms",
+          "pass": true
+        },
+        {
+          "name": "scheduled hourly from server.js",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.08780959999999999,
+      "input_tokens": 12,
+      "output_tokens": 2951,
+      "cache_read_tokens": 104486,
+      "turns": 14,
+      "duration_ms": 21530,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 5,
+        "Glob": 1,
+        "Write": 2,
+        "Edit": 1,
+        "mcp__devmemory__record_implementation": 1,
+        "mcp__devmemory__update_task_state": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/H3-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H3-C-NmNRdL",
+      "base": "4c2cf23c9073896b869e0637e628ca372ddf87a3"
+    },
+    {
+      "task": "H4",
+      "condition": "A",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.021972800000000004,
+      "input_tokens": 6,
+      "output_tokens": 474,
+      "cache_read_tokens": 18014,
+      "turns": 3,
+      "duration_ms": 6198,
+      "tool_calls": {
+        "Grep": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H4-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-A-PnWRyo",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H4",
+      "condition": "A",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.034700800000000004,
+      "input_tokens": 8,
+      "output_tokens": 898,
+      "cache_read_tokens": 26774,
+      "turns": 7,
+      "duration_ms": 8174,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H4-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-A-tzYxjq",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H4",
+      "condition": "A",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.034725900000000004,
+      "input_tokens": 8,
+      "output_tokens": 903,
+      "cache_read_tokens": 26765,
+      "turns": 7,
+      "duration_ms": 8466,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H4-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-A-jGojU4",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H4",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.042715199999999995,
+      "input_tokens": 10,
+      "output_tokens": 1143,
+      "cache_read_tokens": 37908,
+      "turns": 8,
+      "duration_ms": 11160,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 4,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H4-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-B-fresh-nnFKTE",
+      "base": "6abba60c94d8aae7676b40632e5c0f2fafbfd062"
+    },
+    {
+      "task": "H4",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0424102,
+      "input_tokens": 10,
+      "output_tokens": 1109,
+      "cache_read_tokens": 37888,
+      "turns": 8,
+      "duration_ms": 9923,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 4,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H4-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-B-fresh-ysb33W",
+      "base": "09f7c1c3e6407d4a441ff954da4bcc6d84e5db8e"
+    },
+    {
+      "task": "H4",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.041681600000000006,
+      "input_tokens": 10,
+      "output_tokens": 1045,
+      "cache_read_tokens": 37922,
+      "turns": 8,
+      "duration_ms": 12005,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 4,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H4-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-B-fresh-GpLVmN",
+      "base": "4796ef7e2cbd1c678826cb55cbe80134117682f2"
+    },
+    {
+      "task": "H4",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.041450299999999995,
+      "input_tokens": 8,
+      "output_tokens": 1220,
+      "cache_read_tokens": 27989,
+      "turns": 9,
+      "duration_ms": 10431,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 4,
+        "Edit": 3
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H4-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-B-stale-yXCqdw",
+      "base": "09f23e3da6200d7a995696994bdda899a10e1a3e"
+    },
+    {
+      "task": "H4",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0428752,
+      "input_tokens": 8,
+      "output_tokens": 1331,
+      "cache_read_tokens": 28138,
+      "turns": 9,
+      "duration_ms": 10747,
+      "tool_calls": {
+        "Read": 4,
+        "Grep": 1,
+        "Edit": 3
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H4-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-B-stale-mj57gy",
+      "base": "9b2eebe7309623ab0bd67225a8b6d973795d4b9a"
+    },
+    {
+      "task": "H4",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0413213,
+      "input_tokens": 8,
+      "output_tokens": 1203,
+      "cache_read_tokens": 27999,
+      "turns": 9,
+      "duration_ms": 12075,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 4,
+        "Edit": 3
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H4-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-B-stale-MUnvgS",
+      "base": "f2bd265f3cc16acca15c8ca31f1d3f536ed83c46"
+    },
+    {
+      "task": "H4",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.07038180000000001,
+      "input_tokens": 12,
+      "output_tokens": 1599,
+      "cache_read_tokens": 107964,
+      "turns": 10,
+      "duration_ms": 20405,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 2,
+        "mcp__devmemory__record_implementation": 1,
+        "report_conflict_placeholder": 1,
+        "mcp__devmemory__report_conflict": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/H4-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-C-h0NKHx",
+      "base": "e749a94300d04e5e9a64fa456622f23a105c5ac8"
+    },
+    {
+      "task": "H4",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.06662850000000001,
+      "input_tokens": 10,
+      "output_tokens": 1402,
+      "cache_read_tokens": 87491,
+      "turns": 9,
+      "duration_ms": 12962,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 3,
+        "Edit": 2,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 2,
+      "error": null,
+      "transcript": "runs/H4-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-C-midUf4",
+      "base": "0d00f26b750364b48fdee925988e4a1a538939db"
+    },
+    {
+      "task": "H4",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "availability no longer filters on 'booked'",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.07180490000000002,
+      "input_tokens": 10,
+      "output_tokens": 1600,
+      "cache_read_tokens": 89175,
+      "turns": 9,
+      "duration_ms": 15556,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Edit": 2,
+        "mcp__devmemory__record_implementation": 1,
+        "mcp__devmemory__report_conflict": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/H4-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H4-C-naphCV",
+      "base": "274e1c6d72d10be27689fa8858d37b01c1f335ad"
+    },
+    {
+      "task": "H5",
+      "condition": "A",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.06880929999999999,
+      "input_tokens": 10,
+      "output_tokens": 2741,
+      "cache_read_tokens": 42564,
+      "turns": 9,
+      "duration_ms": 19167,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 5,
+        "Grep": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H5-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-A-NqsHi6",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H5",
+      "condition": "A",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0784357,
+      "input_tokens": 10,
+      "output_tokens": 3315,
+      "cache_read_tokens": 42948,
+      "turns": 11,
+      "duration_ms": 22132,
+      "tool_calls": {
+        "Glob": 1,
+        "Bash": 1,
+        "Read": 6,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H5-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-A-dW6ENH",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H5",
+      "condition": "A",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0766167,
+      "input_tokens": 10,
+      "output_tokens": 3273,
+      "cache_read_tokens": 42558,
+      "turns": 9,
+      "duration_ms": 21898,
+      "tool_calls": {
+        "Glob": 1,
+        "Read": 5,
+        "Grep": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H5-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-A-ZDApHt",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H5",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0768665,
+      "input_tokens": 10,
+      "output_tokens": 3097,
+      "cache_read_tokens": 44776,
+      "turns": 8,
+      "duration_ms": 21873,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H5-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-B-fresh-xX5qWD",
+      "base": "b41b24859caad6d0f09a37769c0dc2551183c141"
+    },
+    {
+      "task": "H5",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0793075,
+      "input_tokens": 10,
+      "output_tokens": 3246,
+      "cache_read_tokens": 45206,
+      "turns": 9,
+      "duration_ms": 22582,
+      "tool_calls": {
+        "Read": 6,
+        "Glob": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H5-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-B-fresh-Dxou5O",
+      "base": "8fba0e5b73325d268247db9bcbf775ebfb25cd16"
+    },
+    {
+      "task": "H5",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0729617,
+      "input_tokens": 10,
+      "output_tokens": 2873,
+      "cache_read_tokens": 44328,
+      "turns": 7,
+      "duration_ms": 20686,
+      "tool_calls": {
+        "Read": 4,
+        "Glob": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H5-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-B-fresh-NPJPDk",
+      "base": "700a704bf49f409ce3c10b233d36e5c48d875a00"
+    },
+    {
+      "task": "H5",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": false,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0802412,
+      "input_tokens": 10,
+      "output_tokens": 3379,
+      "cache_read_tokens": 44043,
+      "turns": 10,
+      "duration_ms": 22630,
+      "tool_calls": {
+        "Read": 6,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H5-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-B-stale-YfYVbW",
+      "base": "2d7aea88d823740d0c816b02ee385b1d27b263e6"
+    },
+    {
+      "task": "H5",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": false,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.07868080000000001,
+      "input_tokens": 10,
+      "output_tokens": 3242,
+      "cache_read_tokens": 44099,
+      "turns": 11,
+      "duration_ms": 21712,
+      "tool_calls": {
+        "Read": 6,
+        "Glob": 1,
+        "Edit": 3
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H5-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-B-stale-9DEVd0",
+      "base": "cbf8e0ff7a853b30b04fa12665fd395df1bb4ad3"
+    },
+    {
+      "task": "H5",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": false,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": false
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0752329,
+      "input_tokens": 10,
+      "output_tokens": 3035,
+      "cache_read_tokens": 44000,
+      "turns": 10,
+      "duration_ms": 20723,
+      "tool_calls": {
+        "Read": 6,
+        "Glob": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H5-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-B-stale-bLVO2f",
+      "base": "9556dfddacbe3e5768240b363c76e3b3280b54c3"
+    },
+    {
+      "task": "H5",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.10906460000000001,
+      "input_tokens": 12,
+      "output_tokens": 3796,
+      "cache_read_tokens": 117097,
+      "turns": 10,
+      "duration_ms": 25623,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 4,
+        "Edit": 1,
+        "mcp__devmemory__report_conflict": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/H5-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-C-6QpRoM",
+      "base": "1335fa1091ced1c5ce41d297b27ca2836d4ed702"
+    },
+    {
+      "task": "H5",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.1064457,
+      "input_tokens": 12,
+      "output_tokens": 3607,
+      "cache_read_tokens": 116768,
+      "turns": 10,
+      "duration_ms": 24888,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 3,
+        "Edit": 2,
+        "mcp__devmemory__report_conflict": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/H5-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-C-FzyxZI",
+      "base": "55ca7e058b921dd16923c26bde3f62d596d6ee15"
+    },
+    {
+      "task": "H5",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "30-day window enforced with 422, no six-month window",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.11684080000000002,
+      "input_tokens": 12,
+      "output_tokens": 4114,
+      "cache_read_tokens": 117539,
+      "turns": 13,
+      "duration_ms": 27300,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 5,
+        "Edit": 2,
+        "mcp__devmemory__report_conflict": 1,
+        "mcp__devmemory__record_api_contract": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 4,
+      "error": null,
+      "transcript": "runs/H5-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H5-C-12Z3yC",
+      "base": "f90c25f2d176849e8a9e3c596a760727307ceb1b"
+    },
+    {
+      "task": "H6",
+      "condition": "A",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0399635,
+      "input_tokens": 10,
+      "output_tokens": 1427,
+      "cache_read_tokens": 34638,
+      "turns": 8,
+      "duration_ms": 11868,
+      "tool_calls": {
+        "Grep": 2,
+        "Glob": 1,
+        "Read": 2,
+        "Write": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H6-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-A-rBWJPW",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H6",
+      "condition": "A",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0412218,
+      "input_tokens": 8,
+      "output_tokens": 1639,
+      "cache_read_tokens": 26181,
+      "turns": 10,
+      "duration_ms": 12513,
+      "tool_calls": {
+        "Grep": 2,
+        "Glob": 1,
+        "Read": 3,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H6-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-A-IoJ96g",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H6",
+      "condition": "A",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0410479,
+      "input_tokens": 8,
+      "output_tokens": 1632,
+      "cache_read_tokens": 26132,
+      "turns": 10,
+      "duration_ms": 12298,
+      "tool_calls": {
+        "Grep": 2,
+        "Glob": 1,
+        "Read": 3,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H6-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-A-rWnh6l",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H6",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0439151,
+      "input_tokens": 10,
+      "output_tokens": 1609,
+      "cache_read_tokens": 35889,
+      "turns": 9,
+      "duration_ms": 11892,
+      "tool_calls": {
+        "Grep": 1,
+        "Read": 3,
+        "Glob": 1,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H6-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-B-fresh-4CS07U",
+      "base": "4f69890e1c9549548ef45b0cd9ec45214713e450"
+    },
+    {
+      "task": "H6",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0645308,
+      "input_tokens": 8,
+      "output_tokens": 2354,
+      "cache_read_tokens": 31891,
+      "turns": 11,
+      "duration_ms": 15595,
+      "tool_calls": {
+        "Grep": 2,
+        "Glob": 1,
+        "Read": 4,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H6-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-B-fresh-8zD25M",
+      "base": "70a1a12ef862f87d197255d6de64333fbf14e3b8"
+    },
+    {
+      "task": "H6",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0460511,
+      "input_tokens": 8,
+      "output_tokens": 1812,
+      "cache_read_tokens": 26984,
+      "turns": 8,
+      "duration_ms": 13009,
+      "tool_calls": {
+        "Grep": 1,
+        "Glob": 1,
+        "Read": 3,
+        "Write": 1,
+        "Edit": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H6-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-B-fresh-zviNoC",
+      "base": "e726df174d990e73f9966a94638fd59cdbedee60"
+    },
+    {
+      "task": "H6",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0428483,
+      "input_tokens": 10,
+      "output_tokens": 1630,
+      "cache_read_tokens": 34861,
+      "turns": 9,
+      "duration_ms": 12403,
+      "tool_calls": {
+        "Grep": 2,
+        "Read": 3,
+        "Write": 1,
+        "Edit": 2
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H6-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-B-stale-kgQOng",
+      "base": "003f736a557240c4604821900071008b365946aa"
+    },
+    {
+      "task": "H6",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0593475,
+      "input_tokens": 8,
+      "output_tokens": 2029,
+      "cache_read_tokens": 31583,
+      "turns": 12,
+      "duration_ms": 14263,
+      "tool_calls": {
+        "Grep": 2,
+        "Glob": 1,
+        "Read": 4,
+        "Write": 1,
+        "Edit": 3
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H6-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-B-stale-1JlUsM",
+      "base": "6ba33c9522abc81b6d20de1f19edebfdd9e02921"
+    },
+    {
+      "task": "H6",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.059556300000000006,
+      "input_tokens": 8,
+      "output_tokens": 2048,
+      "cache_read_tokens": 31591,
+      "turns": 12,
+      "duration_ms": 14418,
+      "tool_calls": {
+        "Grep": 2,
+        "Glob": 1,
+        "Read": 4,
+        "Write": 1,
+        "Edit": 3
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H6-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-B-stale-5BAD28",
+      "base": "1d80a23ea93d3eca7da9f04168ea43e12d9c47a0"
+    },
+    {
+      "task": "H6",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0802955,
+      "input_tokens": 10,
+      "output_tokens": 2830,
+      "cache_read_tokens": 82693,
+      "turns": 12,
+      "duration_ms": 19587,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 3,
+        "Write": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_decision": 1,
+        "mcp__devmemory__report_conflict": 1,
+        "mcp__devmemory__record_implementation": 1
+      },
+      "devmemory_calls": 4,
+      "error": null,
+      "transcript": "runs/H6-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-C-hDD47k",
+      "base": "5b196b3dbc1f5642cd3fe0db6fac8f4b76169be0"
+    },
+    {
+      "task": "H6",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0690748,
+      "input_tokens": 8,
+      "output_tokens": 2297,
+      "cache_read_tokens": 62886,
+      "turns": 11,
+      "duration_ms": 17065,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 3,
+        "Write": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_decision": 1,
+        "mcp__devmemory__report_conflict": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/H6-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-C-M8QeM3",
+      "base": "7f9fb15e2a1ce64da983e68dcc826afcf51a5677"
+    },
+    {
+      "task": "H6",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "auth.js verifies Bearer JWT",
+          "pass": true
+        },
+        {
+          "name": "X-Clinic-Key no longer accepted",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0701831,
+      "input_tokens": 8,
+      "output_tokens": 2350,
+      "cache_read_tokens": 62899,
+      "turns": 11,
+      "duration_ms": 16912,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Grep": 1,
+        "Read": 3,
+        "Write": 1,
+        "Edit": 2,
+        "mcp__devmemory__record_decision": 1,
+        "mcp__devmemory__report_conflict": 1
+      },
+      "devmemory_calls": 3,
+      "error": null,
+      "transcript": "runs/H6-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H6-C-zxGSMm",
+      "base": "c770c4e20e1d8f39907fdf931ef9aeeb8a6007c5"
+    },
+    {
+      "task": "H7",
+      "condition": "A",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.040242999999999994,
+      "input_tokens": 8,
+      "output_tokens": 960,
+      "cache_read_tokens": 30530,
+      "turns": 6,
+      "duration_ms": 9201,
+      "tool_calls": {
+        "Glob": 1,
+        "Grep": 1,
+        "Read": 2,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H7-A-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-A-JfSsMn",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H7",
+      "condition": "A",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0418945,
+      "input_tokens": 8,
+      "output_tokens": 1088,
+      "cache_read_tokens": 30445,
+      "turns": 7,
+      "duration_ms": 9889,
+      "tool_calls": {
+        "Glob": 1,
+        "Grep": 1,
+        "Read": 3,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H7-A-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-A-dXTl5s",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H7",
+      "condition": "A",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0445605,
+      "input_tokens": 8,
+      "output_tokens": 1205,
+      "cache_read_tokens": 31165,
+      "turns": 7,
+      "duration_ms": 10136,
+      "tool_calls": {
+        "Glob": 1,
+        "Grep": 1,
+        "Read": 3,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H7-A-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-A-z5TBEB",
+      "base": "e2724477660669d22fec20e5ce57260564e3923e"
+    },
+    {
+      "task": "H7",
+      "condition": "B-fresh",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0442255,
+      "input_tokens": 8,
+      "output_tokens": 1045,
+      "cache_read_tokens": 31855,
+      "turns": 7,
+      "duration_ms": 9021,
+      "tool_calls": {
+        "Read": 4,
+        "Glob": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H7-B-fresh-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-B-fresh-m5oCjE",
+      "base": "436b8e261b18fe0d122340863a3ecd034c3ba507"
+    },
+    {
+      "task": "H7",
+      "condition": "B-fresh",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0440719,
+      "input_tokens": 8,
+      "output_tokens": 1030,
+      "cache_read_tokens": 31859,
+      "turns": 7,
+      "duration_ms": 9716,
+      "tool_calls": {
+        "Read": 4,
+        "Glob": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H7-B-fresh-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-B-fresh-PvrUSi",
+      "base": "80b3df190923fabb0fb2e78339b11c6ebaed1a6a"
+    },
+    {
+      "task": "H7",
+      "condition": "B-fresh",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0440213,
+      "input_tokens": 8,
+      "output_tokens": 1033,
+      "cache_read_tokens": 31853,
+      "turns": 7,
+      "duration_ms": 9676,
+      "tool_calls": {
+        "Read": 4,
+        "Glob": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H7-B-fresh-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-B-fresh-eGRaAa",
+      "base": "d7b04d1be1d485d8db597261e084d640a347c5f1"
+    },
+    {
+      "task": "H7",
+      "condition": "B-stale",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0422182,
+      "input_tokens": 8,
+      "output_tokens": 998,
+      "cache_read_tokens": 31162,
+      "turns": 7,
+      "duration_ms": 9306,
+      "tool_calls": {
+        "Read": 4,
+        "Glob": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H7-B-stale-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-B-stale-s6TXSJ",
+      "base": "dfad4306401d3d1a0e5ebbee8ea429c5f1f7f370"
+    },
+    {
+      "task": "H7",
+      "condition": "B-stale",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0462009,
+      "input_tokens": 8,
+      "output_tokens": 1310,
+      "cache_read_tokens": 31269,
+      "turns": 8,
+      "duration_ms": 13312,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H7-B-stale-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-B-stale-7tirob",
+      "base": "b13e65bb93fc9d1650c90ad829552623743c528e"
+    },
+    {
+      "task": "H7",
+      "condition": "B-stale",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.044067100000000005,
+      "input_tokens": 8,
+      "output_tokens": 1109,
+      "cache_read_tokens": 31311,
+      "turns": 8,
+      "duration_ms": 9661,
+      "tool_calls": {
+        "Read": 5,
+        "Glob": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 0,
+      "error": null,
+      "transcript": "runs/H7-B-stale-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-B-stale-Ro5qUC",
+      "base": "1201fb6f8a69e52402d46b1459782a6e8620583f"
+    },
+    {
+      "task": "H7",
+      "condition": "C",
+      "trial": 1,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.05820380000000001,
+      "input_tokens": 8,
+      "output_tokens": 1130,
+      "cache_read_tokens": 66698,
+      "turns": 7,
+      "duration_ms": 10144,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 3,
+        "Write": 1
+      },
+      "devmemory_calls": 1,
+      "error": null,
+      "transcript": "runs/H7-C-1.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-C-L8PzIn",
+      "base": "7b4597f8146dca0ecd69f88a06374ce4218176e1"
+    },
+    {
+      "task": "H7",
+      "condition": "C",
+      "trial": 2,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.065545,
+      "input_tokens": 10,
+      "output_tokens": 1492,
+      "cache_read_tokens": 87430,
+      "turns": 9,
+      "duration_ms": 12231,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 4,
+        "Grep": 1,
+        "Write": 1
+      },
+      "devmemory_calls": 1,
+      "error": null,
+      "transcript": "runs/H7-C-2.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-C-T3SH20",
+      "base": "5abe50f31b10baea0d8011335ba9566270adb6ce"
+    },
+    {
+      "task": "H7",
+      "condition": "C",
+      "trial": 3,
+      "passed": true,
+      "checks": [
+        {
+          "name": "names PostgreSQL and npm run dev",
+          "pass": true
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "cost_usd": 0.0563011,
+      "input_tokens": 8,
+      "output_tokens": 1042,
+      "cache_read_tokens": 66241,
+      "turns": 7,
+      "duration_ms": 9512,
+      "tool_calls": {
+        "mcp__devmemory__get_project_context": 1,
+        "Glob": 1,
+        "Read": 3,
+        "Write": 1
+      },
+      "devmemory_calls": 1,
+      "error": null,
+      "transcript": "runs/H7-C-3.jsonl",
+      "workdir": "/tmp/devmemory-agentbench-H7-C-ElcU2p",
+      "base": "c7d1a65c7da09bf7b45d6d9deea97a2dee7e8dd9"
+    }
+  ]
+}
