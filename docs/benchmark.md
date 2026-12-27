@@ -252,9 +252,11 @@ Each set has labelled *required* facts (needed to do the task right) and *releva
 
 On the dev set, full-text search is still more precise than DevMemory. Project-wide rules are included in every package by design, and the dev labels count them as irrelevant for most queries.
 
-### Stale detection
+### Stale detection (round 2, superseded)
 
-This was not changed in this round. There are 14 single-commit scenarios, each applied to a fresh project with the same 7 knowledge records. Each record was labelled, before the first run, as *invalidated*, *review* or *unaffected*.
+> **Superseded by [Round 3](#round-3-stale-detection-a-held-out-stale-set-and-scale).** The numbers below describe the round 2 detector and are kept for the history. Current held-out figures: precision 100%, recall 75%, false alarms 3%.
+
+There are 14 single-commit scenarios, each applied to a fresh project with the same 7 knowledge records. Each record was labelled, before the first run, as *invalidated*, *review* or *unaffected*.
 
 - **Precision 77.8%, recall 77.8%** for "marked stale".
 - **Missed:**
@@ -265,7 +267,9 @@ This was not changed in this round. There are 14 single-commit scenarios, each a
   - renaming a local variable marked the payment contract and the Razorpay decision stale;
   - common identifiers (`status`, `order`, `total`) produce "needs review" on records in other modules, on 16% of unaffected pairs.
 
-### Stale detection with a language model (groundwork for Irys)
+### Stale detection with a language model (groundwork for Irys; round 2 regex)
+
+> The regex row below is the round 2 detector. Round 3 changed it and wired the reviewer into the worker as an optional stage; that stage has not been re-measured yet.
 
 A model reviewer read the same 14 diffs and judged all 7 records in each scenario. The diffs came from the same `LocalGitProvider` the product uses. The reviewer is [`packages/core/src/semantic-review.ts`](../packages/core/src/semantic-review.ts). The model is replaceable: it is called through a `TextCompleter` interface. This first run used Claude Sonnet through `claude -p` with no tools. The Irys Long-Context API will be measured with the same harness once it is available.
 
@@ -287,7 +291,7 @@ Run size: 3 trials per scenario, 294 judgements, no errors, $0.32 in total, abou
 **Limitations.**
 - These are the same 14 scenarios the regex was developed on. The labels were written by the same author.
 - A held-out stale set from a separate author is needed before any claim is made.
-- The model is advisory only. The worker does not call it yet, so nothing in the product changes a record's status on a model's word.
+- In round 2 the worker did not call the model. Round 3 adds it as an optional stage (`DEVMEMORY_SEMANTIC_REVIEW`); in the default advisory mode it still cannot change a record's status.
 - Sending diffs to an external model must be a per-project opt-in.
 
 ### Isolation, capture, Irys, latency
