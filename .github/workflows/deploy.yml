@@ -1,0 +1,84 @@
+# Push to main → run the full test suite → deploy to Google Cloud (infra/gcp/deploy.sh).
+# Google access is keyless: GitHub's OIDC token is exchanged through Workload Identity Federation
+# for the devmemory-deployer service account. Only this repository's main branch is accepted.
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false # never stop a deploy half-way; queue the next one
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: devmemory
+          POSTGRES_PASSWORD: devmemory
+          POSTGRES_DB: devmemory
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U devmemory" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Create test roles and database
+        env:
+          PGPASSWORD: devmemory
+        run: psql -h localhost -p 54329 -U devmemory -d devmemory -v ON_ERROR_STOP=1 -f infra/docker/postgres-init.sql
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token for Workload Identity Federation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/715693360048/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: devmemory-deployer@gen-lang-client-0690389774.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Write deploy config (no secrets; secrets live in Secret Manager)
+        run: |
+          cat > infra/gcp/config.env <<'EOF'
+          PROJECT_ID=gen-lang-client-0690389774
+          REGION=asia-south1
+          ZONE=asia-south1-a
+          DOMAIN=136-68-212-113.sslip.io
+          SQL_TIER=db-f1-micro
+          SQL_HA=false
+          WORKER_MACHINE=e2-small
+          WORKER_DISK_GB=20
+          ENABLE_REDIS=false
+          GITLAB_ALLOWED_HOSTS=gitlab.com
+          DEMO_EMAIL=owner@acme.test
+          EOF
+      - name: Deploy
+        run: TAG="${GITHUB_SHA::12}" bash infra/gcp/deploy.sh
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 20); do
+            curl -sf https://136-68-212-113.sslip.io/health && exit 0
+            sleep 15
+          done
+          echo "health check failed" && exit 1

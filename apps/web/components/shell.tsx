@@ -159,7 +159,12 @@ export function AuthFrame({ children, title, subtitle }: { children: ReactNode; 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="relative hidden overflow-hidden bg-black lg:block">
-        <div className="absolute inset-0 bg-cover bg-center opacity-90" style={{ backgroundImage: "url(/mark-glow.png)" }} />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(99,102,241,0.28),transparent_60%)]" />
+        <div
+          aria-hidden
+          className="absolute left-1/2 top-[42%] h-[46%] w-[46%] -translate-x-1/2 -translate-y-1/2 bg-contain bg-center bg-no-repeat drop-shadow-[0_0_60px_rgba(56,189,248,0.45)]"
+          style={{ backgroundImage: "url(/logo-mark.png)" }}
+        />
         <div className="absolute inset-x-0 bottom-0 p-10">
           <div className="text-[13px] font-bold tracking-[0.3em] text-white">SYNORA</div>
           <p className="mt-2 max-w-md text-lg text-ink-100">Your team changes. Your AI tools change. Your project intelligence does not have to start from zero.</p>

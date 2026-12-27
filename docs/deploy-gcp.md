@@ -109,9 +109,28 @@ The script:
 
 **Housekeeping:** the worker prunes expired OAuth rows, completed jobs older than 14 days and webhook delivery IDs older than 30 days, every 15 minutes.
 
+## Automatic deploys (GitHub Actions)
+
+Every push to `main` runs [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml):
+1. **Test:** typecheck and the full test suite against a Postgres 16 service container. A failing test stops the release.
+2. **Deploy:** `infra/gcp/deploy.sh` with the commit SHA as the image tag, then a `/health` smoke test.
+
+Deploys run one at a time; a newer push waits for the running deploy to finish. You can also start one from the Actions tab (**Run workflow**).
+
+**Access without keys.**
+- GitHub's OIDC token is exchanged through Workload Identity Federation (pool `github`, provider `github-oidc`) for the `devmemory-deployer` service account.
+- The provider accepts only `assertion.repository == '<owner>/<repo>' && assertion.ref == 'refs/heads/main'`, so forks, pull requests and other branches cannot deploy.
+- No service-account key is stored anywhere.
+
+**`devmemory-deployer` roles:**
+- `run.admin`, `cloudbuild.builds.editor`, `storage.objectAdmin` (build source upload), `serviceusage.serviceUsageConsumer`, `logging.viewer` (stream build logs)
+- `compute.instanceAdmin.v1` (roll the worker VM), `compute.loadBalancerAdmin`, `compute.networkUser` (Direct VPC egress), `artifactregistry.reader`
+- `iam.serviceAccountUser` only on the four runtime service accounts and the Cloud Build default service account
+
+The workflow writes `infra/gcp/config.env` itself (it holds no secrets). If you change sizes or the domain, change them in the workflow too.
+
 ## Not covered yet
 
-- **CI/CD:** for example a Cloud Build trigger on push to `main` that runs `deploy.sh`.
 - **Cloud Armor:** WAF and edge rate-limit policies on the backend services.
 - **Email:** no email delivery for invitations, and no password reset or SSO.
 - **Untested scripts:** these scripts have not yet been run against a real project. Run them first in a staging project.

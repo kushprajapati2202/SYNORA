@@ -175,6 +175,6 @@ export function PageHeader({ title, subtitle, actions, crumbs }: { title: ReactN
 }
 
 export function Mark({ size = 22 }: { size?: number }) {
-  // Cropped from the official SYNORA ribbon artwork (public/mark-glow.png).
-  return <span aria-hidden className="inline-block shrink-0 rounded-md" style={{ width: size, height: size, backgroundImage: "url(/mark-glow.png)", backgroundSize: "235%", backgroundPosition: "50% 50%" }} />;
+  // Official SYNORA mark (assets/logo-mark.png, transparent background).
+  return <span aria-hidden className="inline-block shrink-0" style={{ width: size, height: size, backgroundImage: "url(/logo-mark.png)", backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" }} />;
 }
