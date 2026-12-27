@@ -43,6 +43,13 @@
       "when": 1798383848964,
       "tag": "0005_repository_reconnect",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798396480154,
+      "tag": "0006_search_path_segments",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,662 @@
+{
+  "date": "2026-12-27",
+  "k": 5,
+  "facts": 20,
+  "tasks": [
+    {
+      "id": "T1",
+      "task": "Build the checkout page that shows whether the payment went through",
+      "keyword": "checkout",
+      "needs": [
+        "F05",
+        "F03"
+      ]
+    },
+    {
+      "id": "T2",
+      "task": "Which payment provider do we use and in what unit are amounts sent?",
+      "keyword": "payment",
+      "needs": [
+        "F01",
+        "F02"
+      ]
+    },
+    {
+      "id": "T3",
+      "task": "Add pagination to the product listing endpoint",
+      "keyword": "products",
+      "needs": [
+        "F15"
+      ]
+    },
+    {
+      "id": "T4",
+      "task": "Send a shipping notification email to the customer",
+      "keyword": "email",
+      "needs": [
+        "F12",
+        "F13"
+      ]
+    },
+    {
+      "id": "T5",
+      "task": "Harden the login endpoint against brute force attacks",
+      "keyword": "login",
+      "needs": [
+        "F18",
+        "F08"
+      ]
+    },
+    {
+      "id": "T6",
+      "task": "How should API errors be returned to the client?",
+      "keyword": "error",
+      "needs": [
+        "F17"
+      ]
+    },
+    {
+      "id": "T7",
+      "task": "Fix the order total rounding issue with discounts",
+      "keyword": "rounded",
+      "needs": [
+        "F11",
+        "F04"
+      ]
+    },
+    {
+      "id": "T8",
+      "task": "Add a new tenant table with proper data isolation",
+      "keyword": "tenant",
+      "needs": [
+        "F06"
+      ]
+    },
+    {
+      "id": "T9",
+      "task": "Retry failed payment captures",
+      "keyword": "retry",
+      "needs": [
+        "F09"
+      ]
+    },
+    {
+      "id": "T10",
+      "task": "Where do we store product images?",
+      "keyword": "images",
+      "needs": [
+        "F14"
+      ]
+    }
+  ],
+  "results": [
+    {
+      "store": "irys-blackboard",
+      "version": "@iqidis/blackboard-mcp 0.2.4",
+      "write_ms": {
+        "p50": 1,
+        "p95": 3
+      },
+      "search_ms": {
+        "p50": 1
+      },
+      "sentence": {
+        "found_any": 0,
+        "recall": 0
+      },
+      "keyword": {
+        "found_any": 10,
+        "recall": 87
+      },
+      "per_task": {
+        "T1": {
+          "sentence": [],
+          "keyword": [
+            "F05",
+            "F19"
+          ]
+        },
+        "T2": {
+          "sentence": [],
+          "keyword": [
+            "F01",
+            "F02",
+            "F03",
+            "F05",
+            "F09"
+          ]
+        },
+        "T3": {
+          "sentence": [],
+          "keyword": [
+            "F15"
+          ]
+        },
+        "T4": {
+          "sentence": [],
+          "keyword": [
+            "F08",
+            "F12",
+            "F13"
+          ]
+        },
+        "T5": {
+          "sentence": [],
+          "keyword": [
+            "F08",
+            "F18"
+          ]
+        },
+        "T6": {
+          "sentence": [],
+          "keyword": [
+            "F17"
+          ]
+        },
+        "T7": {
+          "sentence": [],
+          "keyword": [
+            "F11"
+          ]
+        },
+        "T8": {
+          "sentence": [],
+          "keyword": [
+            "F06"
+          ]
+        },
+        "T9": {
+          "sentence": [],
+          "keyword": [
+            "F09"
+          ]
+        },
+        "T10": {
+          "sentence": [],
+          "keyword": [
+            "F14"
+          ]
+        }
+      },
+      "retry": {
+        "before": 20,
+        "after": 21,
+        "duplicate": true
+      },
+      "restart": {
+        "before": 21,
+        "after": 21,
+        "survived": true
+      },
+      "two_writers": [
+        {
+          "expected": 20,
+          "found": 10
+        },
+        {
+          "expected": 20,
+          "found": 13
+        },
+        {
+          "expected": 20,
+          "found": 13
+        }
+      ]
+    },
+    {
+      "store": "mcp-memory",
+      "version": "@modelcontextprotocol/server-memory@2.2.4",
+      "write_ms": {
+        "p50": 3,
+        "p95": 14
+      },
+      "search_ms": {
+        "p50": 1
+      },
+      "sentence": {
+        "found_any": 0,
+        "recall": 0
+      },
+      "keyword": {
+        "found_any": 10,
+        "recall": 87
+      },
+      "per_task": {
+        "T1": {
+          "sentence": [],
+          "keyword": [
+            "F05",
+            "F19"
+          ]
+        },
+        "T2": {
+          "sentence": [],
+          "keyword": [
+            "F01",
+            "F02",
+            "F03",
+            "F05",
+            "F09"
+          ]
+        },
+        "T3": {
+          "sentence": [],
+          "keyword": [
+            "F15"
+          ]
+        },
+        "T4": {
+          "sentence": [],
+          "keyword": [
+            "F08",
+            "F12",
+            "F13"
+          ]
+        },
+        "T5": {
+          "sentence": [],
+          "keyword": [
+            "F08",
+            "F18"
+          ]
+        },
+        "T6": {
+          "sentence": [],
+          "keyword": [
+            "F17"
+          ]
+        },
+        "T7": {
+          "sentence": [],
+          "keyword": [
+            "F11"
+          ]
+        },
+        "T8": {
+          "sentence": [],
+          "keyword": [
+            "F06"
+          ]
+        },
+        "T9": {
+          "sentence": [],
+          "keyword": [
+            "F09"
+          ]
+        },
+        "T10": {
+          "sentence": [],
+          "keyword": [
+            "F14"
+          ]
+        }
+      },
+      "retry": {
+        "before": 20,
+        "after": 20,
+        "duplicate": false
+      },
+      "restart": {
+        "before": 20,
+        "after": 20,
+        "survived": true
+      },
+      "two_writers": [
+        {
+          "expected": 20,
+          "found": 20
+        },
+        {
+          "expected": 20,
+          "found": 20
+        },
+        {
+          "expected": 20,
+          "found": 20
+        }
+      ]
+    },
+    {
+      "store": "basic-memory",
+      "version": "basic-memory 1.1.0",
+      "write_ms": {
+        "p50": 512,
+        "p95": 1068
+      },
+      "search_ms": {
+        "p50": 67
+      },
+      "sentence": {
+        "found_any": 10,
+        "recall": 100
+      },
+      "keyword": {
+        "found_any": 10,
+        "recall": 93
+      },
+      "per_task": {
+        "T1": {
+          "sentence": [
+            "F05",
+            "F10",
+            "F12",
+            "F19",
+            "F03"
+          ],
+          "keyword": [
+            "F05",
+            "F19",
+            "F04",
+            "F11",
+            "F03"
+          ]
+        },
+        "T2": {
+          "sentence": [
+            "F01",
+            "F02",
+            "F03",
+            "F05",
+            "F09"
+          ],
+          "keyword": [
+            "F03",
+            "F09",
+            "F05",
+            "F02",
+            "F01"
+          ]
+        },
+        "T3": {
+          "sentence": [
+            "F09",
+            "F18",
+            "F15",
+            "F14",
+            "F04"
+          ],
+          "keyword": [
+            "F15",
+            "F14"
+          ]
+        },
+        "T4": {
+          "sentence": [
+            "F13",
+            "F12",
+            "F08",
+            "F03"
+          ],
+          "keyword": [
+            "F13",
+            "F12",
+            "F08",
+            "F04",
+            "F03"
+          ]
+        },
+        "T5": {
+          "sentence": [
+            "F18",
+            "F08",
+            "F09",
+            "F06",
+            "F07"
+          ],
+          "keyword": [
+            "F18",
+            "F08",
+            "F04",
+            "F03",
+            "F15"
+          ]
+        },
+        "T6": {
+          "sentence": [
+            "F17",
+            "F01",
+            "F16",
+            "F03",
+            "F10"
+          ],
+          "keyword": [
+            "F17",
+            "F09",
+            "F04"
+          ]
+        },
+        "T7": {
+          "sentence": [
+            "F11",
+            "F04",
+            "F10",
+            "F03",
+            "F09"
+          ],
+          "keyword": [
+            "F11",
+            "F17"
+          ]
+        },
+        "T8": {
+          "sentence": [
+            "F06",
+            "F09",
+            "F20",
+            "F10",
+            "F16"
+          ],
+          "keyword": [
+            "F06"
+          ]
+        },
+        "T9": {
+          "sentence": [
+            "F09",
+            "F03",
+            "F05",
+            "F01",
+            "F17"
+          ],
+          "keyword": [
+            "F09",
+            "F17",
+            "F18"
+          ]
+        },
+        "T10": {
+          "sentence": [
+            "F14",
+            "F15",
+            "F16",
+            "F20",
+            "F19"
+          ],
+          "keyword": [
+            "F14",
+            "F17",
+            "F04"
+          ]
+        }
+      },
+      "retry": {
+        "before": 20,
+        "after": 20,
+        "duplicate": false
+      },
+      "restart": {
+        "before": 20,
+        "after": 20,
+        "survived": true
+      },
+      "two_writers": [
+        {
+          "expected": 20,
+          "found": 20
+        },
+        {
+          "expected": 20,
+          "found": 20
+        },
+        {
+          "expected": 20,
+          "found": 20
+        }
+      ]
+    },
+    {
+      "store": "devmemory",
+      "version": "this repository",
+      "write_ms": {
+        "p50": 29,
+        "p95": 72
+      },
+      "search_ms": {
+        "p50": 29
+      },
+      "sentence": {
+        "found_any": 10,
+        "recall": 93
+      },
+      "keyword": {
+        "found_any": 10,
+        "recall": 87
+      },
+      "per_task": {
+        "T1": {
+          "sentence": [
+            "F05",
+            "F10",
+            "F19"
+          ],
+          "keyword": [
+            "F05",
+            "F19"
+          ]
+        },
+        "T2": {
+          "sentence": [
+            "F01",
+            "F02",
+            "F03"
+          ],
+          "keyword": [
+            "F01",
+            "F02",
+            "F03",
+            "F05",
+            "F13"
+          ]
+        },
+        "T3": {
+          "sentence": [
+            "F15",
+            "F18"
+          ],
+          "keyword": [
+            "F14",
+            "F15"
+          ]
+        },
+        "T4": {
+          "sentence": [
+            "F12",
+            "F13",
+            "F20"
+          ],
+          "keyword": [
+            "F12",
+            "F08",
+            "F13"
+          ]
+        },
+        "T5": {
+          "sentence": [
+            "F18",
+            "F08"
+          ],
+          "keyword": [
+            "F08",
+            "F18"
+          ]
+        },
+        "T6": {
+          "sentence": [
+            "F17",
+            "F01",
+            "F02",
+            "F03",
+            "F04"
+          ],
+          "keyword": [
+            "F17"
+          ]
+        },
+        "T7": {
+          "sentence": [
+            "F11",
+            "F04"
+          ],
+          "keyword": [
+            "F11"
+          ]
+        },
+        "T8": {
+          "sentence": [
+            "F06"
+          ],
+          "keyword": [
+            "F06"
+          ]
+        },
+        "T9": {
+          "sentence": [
+            "F09"
+          ],
+          "keyword": [
+            "F09"
+          ]
+        },
+        "T10": {
+          "sentence": [
+            "F14",
+            "F16",
+            "F20",
+            "F15"
+          ],
+          "keyword": [
+            "F14"
+          ]
+        }
+      },
+      "retry": {
+        "before": 20,
+        "after": 20,
+        "duplicate": false
+      },
+      "restart": {
+        "before": 20,
+        "after": 20,
+        "survived": true
+      },
+      "two_writers": [
+        {
+          "expected": 20,
+          "found": 20
+        },
+        {
+          "expected": 20,
+          "found": 20
+        },
+        {
+          "expected": 20,
+          "found": 20
+        }
+      ],
+      "extras": {
+        "stale_warning_after_rename": true,
+        "other_project_denied": true
+      }
+    }
+  ]
+}

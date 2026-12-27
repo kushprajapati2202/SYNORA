@@ -212,6 +212,8 @@ DevMemory still has weaknesses:
 
 Methodology, every fix, failures, scoring corrections and raw transcripts: [docs/benchmark.md](docs/benchmark.md). To re-run: `npm run bench:system` (free, deterministic) or `npm run bench:agent -- --scenario heldout` (uses Claude Code).
 
+**Irys Blackboard compared with other agent memory stores.** The Irys Blackboard, the reference MCP memory server, Basic Memory and DevMemory were run on the same 20 facts and 10 tasks. The Blackboard had the richest record model and the fastest writes. It found nothing from a task sentence, duplicated a retried write, and lost or crashed on two concurrent writers. That is why DevMemory keeps PostgreSQL as the record and replicates to Irys through a single writer. Full findings and upstream suggestions: [reports/Irys Blackboard compared with other agent memory tools.md](reports/Irys%20Blackboard%20compared%20with%20other%20agent%20memory%20tools.md). Re-run with `npm run bench:memory`.
+
 ## Deploying
 
 - **Container images:** `infra/docker/Dockerfile` builds the `api`, `worker`, `migrate` and `web` images.

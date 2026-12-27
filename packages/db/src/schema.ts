@@ -293,11 +293,13 @@ export const knowledgeItems = pgTable(
     verifiedBy: text("verified_by"),
     lastVerifiedCommit: text("last_verified_commit"),
     idempotencyKey: text("idempotency_key"),
+    // Slashes become spaces before indexing: Postgres reads "/api/v1/auth/login" as one file token,
+    // so "login" or "payments" inside an API path would never match. ("/" is never structural in JSON text.)
     search: tsvector("search").generatedAlwaysAs(
-      sql`setweight(to_tsvector('english', coalesce(title, '')), 'A') ||
-          setweight(to_tsvector('english', coalesce(summary, '')), 'B') ||
+      sql`setweight(to_tsvector('english', translate(coalesce(title, ''), '/', ' ')), 'A') ||
+          setweight(to_tsvector('english', translate(coalesce(summary, ''), '/', ' ')), 'B') ||
           setweight(to_tsvector('english', coalesce(module, '')), 'B') ||
-          setweight(jsonb_to_tsvector('english', content, '["string"]'), 'C')`,
+          setweight(jsonb_to_tsvector('english', translate(content::text, '/', ' ')::jsonb, '["string"]'), 'C')`,
     ),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
