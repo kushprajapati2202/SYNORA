@@ -125,6 +125,10 @@ Deploys run one at a time; a newer push waits for the running deploy to finish. 
 **`devmemory-deployer` roles:**
 - `run.admin`, `cloudbuild.builds.editor`, `serviceusage.serviceUsageConsumer`, `logging.viewer` (stream build logs)
 - `storage.admin` on the `<project>_cloudbuild` bucket only (build source upload)
+- custom role `devmemoryBucketLister` (`storage.buckets.list` only): `gcloud builds submit` lists the project's buckets to confirm the default source bucket is not owned by another project
+
+To check the deployer before a release (no impersonation needed):
+`gcloud policy-intelligence troubleshoot-policy iam //cloudresourcemanager.googleapis.com/projects/<project> --principal-email=devmemory-deployer@<project>.iam.gserviceaccount.com --permission=<permission>`
 - `compute.instanceAdmin.v1` (roll the worker VM), `compute.loadBalancerAdmin`, `compute.networkUser` (Direct VPC egress), `artifactregistry.reader`
 - `iam.serviceAccountUser` only on the four runtime service accounts and the Cloud Build default service account
 
