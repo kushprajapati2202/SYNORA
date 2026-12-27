@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { AuthFrame } from "@/components/shell";
@@ -12,7 +12,36 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [demo, setDemo] = useState(false);
+  useEffect(() => {
+    api<{ enabled: boolean }>("/api/auth/demo").then((r) => setDemo(r.enabled)).catch(() => setDemo(false));
+  }, []);
+  const go = () => (location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
   return (
+    <div className="space-y-6">
+    {demo && (
+      <div className="space-y-2 rounded-lg border border-brand-cyan/40 p-4">
+        <p className="text-ink-300">Evaluating DevMemory? Open the pre-loaded demo agency workspace — no sign-up needed.</p>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await api("/api/auth/demo", { body: {} });
+              go();
+            } catch (err) {
+              setError(err as Error);
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Opening demo…" : "Try the live demo"}
+        </Button>
+      </div>
+    )}
     <form
       className="space-y-4"
       onSubmit={async (e) => {
@@ -21,7 +50,7 @@ function LoginForm() {
         setError(null);
         try {
           await api("/api/auth/login", { body: { email, password } });
-          location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
+          go();
         } catch (err) {
           setError(err as Error);
         } finally {
@@ -35,6 +64,7 @@ function LoginForm() {
       <Button type="submit" variant="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
       <p className="text-ink-400">No account? <Link className="text-brand-cyan" href={`/signup${next ? `?next=${encodeURIComponent(next)}` : ""}`}>Create one</Link></p>
     </form>
+    </div>
   );
 }
 

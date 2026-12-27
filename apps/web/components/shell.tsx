@@ -7,6 +7,8 @@ import { cx, Loading, Mark } from "./ui";
 
 export interface Me {
   user: { id: string; email: string; displayName: string };
+  /** Signed in as the shared public demo account. */
+  demo?: boolean;
   organizations: Array<{ id: string; name: string; slug: string; role: string }>;
 }
 
@@ -104,7 +106,18 @@ export function Shell({ orgId, children }: { orgId: string; children: ReactNode 
             </button>
           </div>
         </aside>
-        <main className="grid-bg min-w-0 flex-1 px-8 py-6">{children}</main>
+        <main className="grid-bg min-w-0 flex-1 px-8 py-6">
+          {me.demo && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-cyan/40 bg-brand-cyan/10 px-4 py-2.5 text-[13px] text-ink-100">
+              <span>You are exploring a <b>shared demo workspace</b> with sample data. Changes are visible to other visitors.</span>
+              <span className="flex gap-3">
+                <Link className="font-medium text-brand-cyan hover:underline" href="/signup">Create your own workspace</Link>
+                <Link className="text-ink-300 hover:text-white" href="/login">Sign in</Link>
+              </span>
+            </div>
+          )}
+          {children}
+        </main>
       </div>
     </MeCtx.Provider>
   );

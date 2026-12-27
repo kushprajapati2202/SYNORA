@@ -50,7 +50,7 @@ exists gcloud compute firewall-rules describe devmemory-allow-iap-ssh ||
 say "Cloud SQL for PostgreSQL 16 (private IP only, backups + point-in-time recovery)"
 if ! exists gcloud sql instances describe $SQL; then
   AVAIL=zonal; [[ "$SQL_HA" == "true" ]] && AVAIL=regional
-  gcloud sql instances create $SQL --database-version=POSTGRES_16 --region "$REGION" --tier "$SQL_TIER" \
+  gcloud sql instances create $SQL --database-version=POSTGRES_16 --edition=ENTERPRISE --region "$REGION" --tier "$SQL_TIER" \
     --availability-type=$AVAIL --network=projects/$PROJECT_ID/global/networks/$NET --no-assign-ip \
     --backup-start-time=02:00 --enable-point-in-time-recovery --storage-auto-increase --deletion-protection
 fi

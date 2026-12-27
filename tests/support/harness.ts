@@ -16,7 +16,7 @@ export const WEB_ORIGIN = "http://localhost:3000";
 /** Fixed 32-byte test key (base64). Never used outside tests. */
 export const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
 
-export async function createHarness(opts: { allowLocalRepos?: boolean; encryption?: boolean; gitlabWebhookSecret?: string; gitlabAllowedHosts?: string[]; fetchImpl?: typeof fetch; publicApiUrl?: string; fetchClientMetadata?: (url: string) => Promise<unknown>; semantic?: WorkerDeps["semantic"]; contextReranker?: ContextReranker } = {}) {
+export async function createHarness(opts: { allowLocalRepos?: boolean; encryption?: boolean; gitlabWebhookSecret?: string; gitlabAllowedHosts?: string[]; fetchImpl?: typeof fetch; publicApiUrl?: string; fetchClientMetadata?: (url: string) => Promise<unknown>; semantic?: WorkerDeps["semantic"]; contextReranker?: ContextReranker; demoEmail?: string } = {}) {
   const dbs: Databases = createDatabases({ systemUrl: TEST_SYSTEM_URL, appUrl: TEST_APP_URL, max: 4 });
   await resetDb(dbs);
   const vault = opts.encryption === false ? null : new CredentialVault(TEST_ENCRYPTION_KEY);
@@ -33,6 +33,7 @@ export async function createHarness(opts: { allowLocalRepos?: boolean; encryptio
     allowLocalRepos: opts.allowLocalRepos ?? true,
     logLevel: process.env.TEST_LOG_LEVEL ?? "silent",
     contextReranker: opts.contextReranker,
+    demoEmail: opts.demoEmail,
   });
   const irys = new InMemoryIrysAdapter();
   const providers = createProviderResolver({ vault, github: null, gitlabAllowedHosts, fetchImpl: opts.fetchImpl });

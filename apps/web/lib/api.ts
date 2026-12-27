@@ -7,6 +7,27 @@ export class ApiError extends Error {
   }
 }
 
+let entering: Promise<void> | null = null;
+/**
+ * Signed-out visitor outside the auth pages: open the public demo workspace when the server
+ * offers one (hackathon / judging), otherwise go to sign-in. Runs once even if many requests 401.
+ */
+function enterDemoOrLogin() {
+  entering ??= (async () => {
+    const toLogin = () => (location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`);
+    try {
+      const st = await fetch("/api/auth/demo", { credentials: "same-origin", cache: "no-store" }).then((r) => r.json());
+      if (!st?.enabled) return void toLogin();
+      const r = await fetch("/api/auth/demo", { method: "POST", headers: { "content-type": "application/json" }, body: "{}", credentials: "same-origin" });
+      if (!r.ok) return void toLogin();
+      location.reload();
+    } catch {
+      toLogin();
+    }
+  })();
+  return entering;
+}
+
 export async function api<T = any>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(path, {
     method: init?.method ?? (init?.body ? "POST" : "GET"),
@@ -19,7 +40,7 @@ export async function api<T = any>(path: string, init?: { method?: string; body?
   const json = text ? JSON.parse(text) : null;
   if (!res.ok) {
     if (res.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login") && !location.pathname.startsWith("/signup") && !location.pathname.startsWith("/invite")) {
-      location.href = `/login?next=${encodeURIComponent(location.pathname)}`;
+      void enterDemoOrLogin();
     }
     const details = json?.details;
     const detailMsg = Array.isArray(details) ? details.map((d: any) => `${d.path ? d.path + ": " : ""}${d.message}`).join("; ") : "";

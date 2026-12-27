@@ -41,12 +41,14 @@ if [[ "$ENABLE_REDIS" == "true" ]]; then
   REDIS_ENV=",REDIS_URL=redis://$REDIS_HOST:6379"
 fi
 COMMON_ENV="PUBLIC_API_URL=$URL,WEB_ORIGIN=$URL,COOKIE_SECURE=true,DEVMEMORY_ALLOW_LOCAL_REPOS=false,GITLAB_ALLOWED_HOSTS=${GITLAB_ALLOWED_HOSTS//,/;},LOG_LEVEL=info"
+# Optional one-click demo sign-in (public demos / judging only): DEMO_EMAIL in config.env.
+[[ -n "${DEMO_EMAIL:-}" ]] && COMMON_ENV="$COMMON_ENV,DEVMEMORY_DEMO_EMAIL=$DEMO_EMAIL"
 
 say "Deploying API (Cloud Run)"
 gcloud run deploy devmemory-api --image "$REPO/api:$TAG" --region "$REGION" --service-account "$(sa devmemory-api)" \
   "${VPC_FLAGS[@]}" --ingress internal-and-cloud-load-balancing --allow-unauthenticated \
   --min-instances 1 --max-instances 10 --cpu 1 --memory 1Gi --concurrency 80 \
-  --set-env-vars "^@^$(echo "$COMMON_ENV,TRUST_PROXY=2,IRYS_ADAPTER=disabled$REDIS_ENV" | tr ',' '@' | tr ';' ',')" \
+  --set-env-vars "^|^$(echo "$COMMON_ENV,TRUST_PROXY=2,IRYS_ADAPTER=disabled$REDIS_ENV" | tr ',' '|' | tr ';' ',')" \
   --set-secrets "$SECRETS_DB,DEVMEMORY_ENCRYPTION_KEY=devmemory-encryption-key:latest,GITHUB_WEBHOOK_SECRET=devmemory-github-webhook-secret:latest"
 
 say "Deploying dashboard (Cloud Run)"

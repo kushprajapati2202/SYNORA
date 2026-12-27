@@ -33,6 +33,7 @@ const app = await buildServer(dbs, {
   trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   rateLimitRedis: redis,
   allowLocalRepos: process.env.DEVMEMORY_ALLOW_LOCAL_REPOS === "true",
+  demoEmail: process.env.DEVMEMORY_DEMO_EMAIL || undefined,
   logLevel: process.env.LOG_LEVEL,
   contextReranker: contextRerankerFromEnv(),
 });

@@ -73,6 +73,18 @@ export async function login(dbs: Databases, input: z.infer<typeof loginSchema>, 
   return { user, ...(await newSession(dbs.system, user.id, userAgent)) };
 }
 
+/**
+ * One-click demo sign-in (hackathon / public demo only). Signs in as the configured demo
+ * account without a password. Enabled only when the operator sets DEVMEMORY_DEMO_EMAIL;
+ * never point it at a real user.
+ */
+export async function demoLogin(dbs: Databases, email: string, userAgent?: string) {
+  const user = await dbs.system.query.users.findFirst({ where: eq(users.email, email.trim().toLowerCase()) });
+  if (!user || user.status !== "active") throw new AppError("not_found", "The demo workspace is not set up");
+  await systemAudit(dbs.system, "auth.demo_login", "success", {}, { userId: user.id });
+  return { user, ...(await newSession(dbs.system, user.id, userAgent)) };
+}
+
 export async function resolveSession(system: Db, token: string | undefined): Promise<SessionUser | null> {
   if (!token || token.length > 200) return null;
   const rows = await system

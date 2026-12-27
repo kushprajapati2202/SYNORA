@@ -17,7 +17,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { agentInstallations, agentProjectScopes, oauthClients, oauthCodes, oauthRequests, oauthTokens, withTenant, type Databases, type Db } from "@devmemory/db";
 import { AGENT_SCOPES, TOOL_TYPES, type ToolType } from "@devmemory/shared";
 import { z } from "zod";
@@ -510,8 +510,8 @@ export async function revokeOAuthToken(system: Db, token: string | undefined) {
 /** Remove expired requests, codes and tokens (called opportunistically). */
 export async function pruneOAuth(system: Db) {
   const now = new Date();
-  await system.delete(oauthRequests).where(sql`${oauthRequests.expiresAt} < ${now}`);
-  await system.delete(oauthCodes).where(sql`${oauthCodes.expiresAt} < ${now}`);
-  await system.delete(oauthTokens).where(sql`${oauthTokens.refreshExpiresAt} < ${now}`);
+  await system.delete(oauthRequests).where(lt(oauthRequests.expiresAt, now));
+  await system.delete(oauthCodes).where(lt(oauthCodes.expiresAt, now));
+  await system.delete(oauthTokens).where(lt(oauthTokens.refreshExpiresAt, now));
 }
 

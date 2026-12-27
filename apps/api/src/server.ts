@@ -38,6 +38,7 @@ import {
   listOpenImpacts,
   listProjects,
   login,
+  demoLogin,
   loginSchema,
   markNotificationsRead,
   projectMemberSchema,
@@ -103,6 +104,8 @@ export interface ApiConfig {
   vault: CredentialVault | null;
   gitlabAllowedHosts: string[];
   allowLocalRepos: boolean;
+  /** One-click demo sign-in as this account (public demos only). Unset = disabled. */
+  demoEmail?: string;
   /**
    * Which proxies may set X-Forwarded-For. false (default): use the socket address.
    * A number trusts that many hops (Cloud Run behind an HTTPS load balancer: 2). Never `true`:
@@ -172,6 +175,28 @@ export async function buildServer(dbs: Databases, cfg: ApiConfig) {
     if (origin && origin !== cfg.webOrigin && origin !== cfg.publicApiUrl) throw new AppError("forbidden", "Cross-origin request rejected");
   });
 
+  // Shared public demo account: everything that shows the product works, but actions that would
+  // break the demo for the next visitor (or expose a visitor's own repository) are refused.
+  const DEMO_BLOCKED = new Set([
+    "POST /api/auth/logout-all",
+    "PATCH /api/orgs/:orgId/members/:userId",
+    "POST /api/orgs/:orgId/transfer-ownership",
+    "PATCH /api/orgs/:orgId/projects/:pid",
+    "PUT /api/orgs/:orgId/projects/:pid/members",
+    "DELETE /api/orgs/:orgId/projects/:pid/members/:userId",
+    "POST /api/orgs/:orgId/projects/:pid/repositories",
+    "PUT /api/orgs/:orgId/projects/:pid/repositories/:rid/credentials",
+    "DELETE /api/orgs/:orgId/projects/:pid/repositories/:rid",
+  ]);
+  const demoEmail = cfg.demoEmail?.trim().toLowerCase();
+  if (demoEmail) {
+    app.addHook("preHandler", async (req) => {
+      if (!DEMO_BLOCKED.has(`${req.method} ${req.routeOptions.url}`)) return;
+      const s = await resolveSession(dbs.system, req.cookies[SESSION_COOKIE]);
+      if (s?.email === demoEmail) throw new AppError("forbidden", "This is disabled in the shared demo workspace. Create your own workspace to try it.");
+    });
+  }
+
   // ── helpers ──
   const meta = (req: FastifyRequest) => ({ requestId: req.id, ip: req.ip });
   const requireSession = async (req: FastifyRequest): Promise<SessionUser> => {
@@ -215,6 +240,13 @@ export async function buildServer(dbs: Databases, cfg: ApiConfig) {
     setSessionCookie(reply, r.token);
     return { user: { id: r.user.id, email: r.user.email, displayName: r.user.displayName } };
   });
+  app.get("/api/auth/demo", async () => ({ enabled: Boolean(cfg.demoEmail) }));
+  app.post("/api/auth/demo", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
+    if (!cfg.demoEmail) throw new AppError("not_found", "Demo sign-in is not enabled");
+    const r = await demoLogin(dbs, cfg.demoEmail, req.headers["user-agent"]);
+    setSessionCookie(reply, r.token);
+    return { user: { id: r.user.id, email: r.user.email, displayName: r.user.displayName } };
+  });
   app.post("/api/auth/logout", async (req, reply) => {
     const s = await resolveSession(dbs.system, req.cookies[SESSION_COOKIE]);
     if (s) await revokeSession(dbs.system, s.sessionId, s.userId);
@@ -229,7 +261,8 @@ export async function buildServer(dbs: Databases, cfg: ApiConfig) {
   });
   app.get("/api/me", async (req) => {
     const s = await requireSession(req);
-    return { user: { id: s.userId, email: s.email, displayName: s.displayName }, organizations: await listMemberships(dbs.system, s.userId) };
+    const demo = Boolean(demoEmail) && s.email === demoEmail;
+    return { user: { id: s.userId, email: s.email, displayName: s.displayName }, demo, organizations: await listMemberships(dbs.system, s.userId) };
   });
   app.get("/api/invitations/:token", async (req) => {
     const preview = await getInvitationPreview(dbs.system, P(req).token!);

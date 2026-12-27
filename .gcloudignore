@@ -17,3 +17,5 @@ docs
 assets
 tests
 infra/gcp/config.env
+reports
+research_notes
