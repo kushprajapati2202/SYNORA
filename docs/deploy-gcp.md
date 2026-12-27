@@ -123,7 +123,8 @@ Deploys run one at a time; a newer push waits for the running deploy to finish. 
 - No service-account key is stored anywhere.
 
 **`devmemory-deployer` roles:**
-- `run.admin`, `cloudbuild.builds.editor`, `storage.objectAdmin` (build source upload), `serviceusage.serviceUsageConsumer`, `logging.viewer` (stream build logs)
+- `run.admin`, `cloudbuild.builds.editor`, `serviceusage.serviceUsageConsumer`, `logging.viewer` (stream build logs)
+- `storage.admin` on the `<project>_cloudbuild` bucket only (build source upload)
 - `compute.instanceAdmin.v1` (roll the worker VM), `compute.loadBalancerAdmin`, `compute.networkUser` (Direct VPC egress), `artifactregistry.reader`
 - `iam.serviceAccountUser` only on the four runtime service accounts and the Cloud Build default service account
 
