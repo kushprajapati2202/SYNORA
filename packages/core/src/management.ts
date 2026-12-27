@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import {
   agentInstallations,
   agentProjectScopes,
@@ -507,35 +507,46 @@ export async function connectRepository(dbs: Databases, actor: Actor, projectId:
   if (!opts.vault && !opts.serverWebhookSecret[input.provider]) {
     throw new AppError("validation", `No way to authenticate ${input.provider} webhooks: set DEVMEMORY_ENCRYPTION_KEY (per-repository secrets) or ${input.provider === "github" ? "GITHUB_WEBHOOK_SECRET" : "GITLAB_WEBHOOK_SECRET"}`);
   }
-  const taken = await dbs.system.query.repositories.findFirst({ where: and(eq(repositories.provider, input.provider), eq(repositories.repoExternalId, input.repo_external_id)) });
+  const taken = await dbs.system.query.repositories.findFirst({ where: and(eq(repositories.provider, input.provider), eq(repositories.repoExternalId, input.repo_external_id), ne(repositories.status, "disconnected")) });
   if (taken) throw new AppError("conflict", "This repository is already connected to a project");
+  // Reconnecting a repository this organisation disconnected earlier reuses its row, so its change
+  // history and repository-scan records continue instead of being duplicated.
+  const previous = await dbs.system.query.repositories.findFirst({
+    where: and(eq(repositories.provider, input.provider), eq(repositories.repoExternalId, input.repo_external_id), eq(repositories.organizationId, actor.organizationId), eq(repositories.status, "disconnected")),
+    orderBy: (r, { desc }) => [desc(r.createdAt)],
+  });
 
-  const id = randomUUID();
+  const id = previous?.id ?? randomUUID();
   const webhookSecret = opts.vault ? `dmwh_${randomToken(24)}` : null;
   const enc = (v: string | undefined | null, field: "access_token" | "webhook_secret" | "webhook_signing_token") => (v && opts.vault ? opts.vault.encrypt(v, repoAad(id, field)) : null);
   return withTenant(dbs.app, actor.organizationId, async (tx) => {
     await requireProject(dbs, tx, actor, projectId, "repository.manage");
-    const [repo] = await tx
-      .insert(repositories)
-      .values({
-        id,
-        organizationId: actor.organizationId,
-        projectId,
-        provider: input.provider,
-        repoExternalId: input.repo_external_id,
-        fullName: input.full_name,
-        defaultBranch: input.default_branch,
-        installationExternalId: input.installation_external_id ?? null,
-        apiBaseUrl,
-        accessTokenEnc: enc(input.access_token, "access_token"),
-        webhookSecretEnc: enc(webhookSecret, "webhook_secret"),
-        webhookSigningTokenEnc: enc(input.webhook_signing_token, "webhook_signing_token"),
-        credentialsUpdatedAt: input.access_token || webhookSecret ? new Date() : null,
-        localPath: input.local_path ?? null,
-      })
-      .returning();
+    const values = {
+      projectId,
+      fullName: input.full_name,
+      defaultBranch: input.default_branch,
+      installationExternalId: input.installation_external_id ?? null,
+      apiBaseUrl,
+      accessTokenEnc: enc(input.access_token, "access_token"),
+      webhookSecretEnc: enc(webhookSecret, "webhook_secret"),
+      webhookSigningTokenEnc: enc(input.webhook_signing_token, "webhook_signing_token"),
+      credentialsUpdatedAt: input.access_token || webhookSecret ? new Date() : null,
+      localPath: input.local_path ?? null,
+    };
+    const [repo] = previous
+      ? await tx
+          .update(repositories)
+          // Old credentials are replaced, never carried over: a reconnect starts with what was given now.
+          .set({ ...values, status: "active", lastError: null, scannedCommitSha: null })
+          .where(and(eq(repositories.id, previous.id), eq(repositories.status, "disconnected")))
+          .returning()
+      : await tx
+          .insert(repositories)
+          .values({ id, organizationId: actor.organizationId, provider: input.provider, repoExternalId: input.repo_external_id, ...values })
+          .returning();
+    if (!repo) throw new AppError("conflict", "This repository is already connected to a project");
     await enqueue(tx, { organizationId: actor.organizationId, projectId, aggregateType: "repository", aggregateId: repo!.id, eventType: "repo.scan_repository", payload: { repository_id: repo!.id }, idempotencyKey: `scan:${repo!.id}:${Date.now()}` });
-    await audit(tx, actor, { action: "repository.connect", projectId, targetType: "repository", targetId: repo!.id, metadata: { provider: input.provider, full_name: input.full_name, api_base_url: apiBaseUrl, access_token: !!input.access_token } });
+    await audit(tx, actor, { action: "repository.connect", projectId, targetType: "repository", targetId: repo!.id, metadata: { provider: input.provider, full_name: input.full_name, api_base_url: apiBaseUrl, access_token: !!input.access_token, reconnected: !!previous } });
     // The webhook secret is returned exactly once, here.
     return { ...toPublicRepository(repo!), webhook: webhookSetup(input.provider, opts, webhookSecret) };
   });

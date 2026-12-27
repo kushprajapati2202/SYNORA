@@ -272,6 +272,7 @@ export async function buildContextInTx(tx: Tx, projectId: string, req: ContextRe
   const scored = [...candidates.values()]
     .map(({ k, rank }) => ({
       k,
+      relevance: Math.max(relevanceOf(k, rank), linked.get(k.id) ?? 0),
       score: scoreFact({
         textMatch: rank,
         fileMatch: filePathOverlap(k.filePaths, req.file_paths),
@@ -286,10 +287,13 @@ export async function buildContextInTx(tx: Tx, projectId: string, req: ContextRe
       }),
     }))
     .sort((a, b) => b.score - a.score);
-  // Drop weak lexical matches (one shared common word such as "payment") that score far below the
-  // best match. Project-wide rules and the overview are kept regardless.
-  const top = scored[0]?.score ?? 0;
-  const kept = scored.filter(({ k, score }) => alwaysApplies.has(k.id) || overviewIds.has(k.id) || urgent.has(k.id) || score >= top * RELATIVE_CUTOFF);
+  // Drop weak lexical matches (one shared common word such as "payment") that match far less than
+  // the best match. The cut compares relevance only: trust orders what is kept, but must not remove a
+  // well-matched record because it is not verified yet (a reported contract would lose to any
+  // verified record that happened to share one rare word with the task). Project-wide rules, the
+  // overview and urgent work are kept regardless.
+  const topRelevance = Math.max(0, ...scored.map((x) => x.relevance));
+  const kept = scored.filter(({ k, relevance }) => alwaysApplies.has(k.id) || overviewIds.has(k.id) || urgent.has(k.id) || relevance >= topRelevance * RELATIVE_CUTOFF);
 
   const pkg: ContextPackage = {
     project: { id: project.id, name: project.name, description: project.description, framework: project.framework },

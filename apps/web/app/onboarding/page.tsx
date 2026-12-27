@@ -2,14 +2,14 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { AuthFrame } from "@/components/shell";
-import { Button, ErrorBox, Field, inputCls } from "@/components/ui";
+import { Button, ErrorBox, Field, inputCls, AsyncForm } from "@/components/ui";
 
 export default function Onboarding() {
   const [name, setName] = useState("");
   const [error, setError] = useState<Error | null>(null);
   return (
     <AuthFrame title="Create an organisation" subtitle="Organisations isolate clients, projects, members and agents from each other.">
-      <form
+      <AsyncForm
         className="space-y-4"
         onSubmit={async (e) => {
           e.preventDefault();
@@ -24,7 +24,7 @@ export default function Onboarding() {
         <Field label="Organisation name"><input className={inputCls} required minLength={2} value={name} onChange={(e) => setName(e.target.value)} placeholder="Acme Agency" /></Field>
         <ErrorBox error={error} />
         <Button type="submit" variant="primary">Create organisation</Button>
-      </form>
+      </AsyncForm>
     </AuthFrame>
   );
 }

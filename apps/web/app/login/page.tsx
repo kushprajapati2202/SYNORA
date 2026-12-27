@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { AuthFrame } from "@/components/shell";
-import { Button, ErrorBox, Field, inputCls } from "@/components/ui";
+import { Button, ErrorBox, Field, inputCls, AsyncForm } from "@/components/ui";
 
 function LoginForm() {
   const next = useSearchParams().get("next");
@@ -42,7 +42,7 @@ function LoginForm() {
         </Button>
       </div>
     )}
-    <form
+    <AsyncForm
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -63,7 +63,7 @@ function LoginForm() {
       <ErrorBox error={error} />
       <Button type="submit" variant="primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
       <p className="text-ink-400">No account? <Link className="text-brand-cyan" href={`/signup${next ? `?next=${encodeURIComponent(next)}` : ""}`}>Create one</Link></p>
-    </form>
+    </AsyncForm>
     </div>
   );
 }

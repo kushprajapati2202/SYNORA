@@ -2,7 +2,7 @@
 import { use, useState } from "react";
 import { api, timeAgo, useApi } from "@/lib/api";
 import { useOrg } from "@/components/shell";
-import { Badge, Button, Card, ErrorBox, Field, inputCls, Loading, PageHeader, Table, Td } from "@/components/ui";
+import { Badge, Button, Card, ErrorBox, Field, inputCls, Loading, PageHeader, Table, Td, AsyncForm } from "@/components/ui";
 
 export default function Members({ params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = use(params);
@@ -28,7 +28,7 @@ export default function Members({ params }: { params: Promise<{ orgId: string }>
       <PageHeader title="Team & permissions" subtitle="Organisation roles: owner, admin, member. Project roles: lead, developer, viewer." />
       {isAdmin && (
         <Card title="Invite a developer" className="mb-5">
-          <form
+          <AsyncForm
             className="grid gap-3 md:grid-cols-5"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -62,7 +62,7 @@ export default function Members({ params }: { params: Promise<{ orgId: string }>
               </select>
             </Field>
             <div className="flex items-end"><Button type="submit" variant="primary">Create invitation</Button></div>
-          </form>
+          </AsyncForm>
           {link && (
             <div className="mt-3 rounded-lg border border-brand-cyan/30 bg-ink-950 p-3">
               <div className="mb-1 text-[11.5px] text-ink-400">Send this single-use link to the invitee (expires in 7 days). Email delivery is not configured in this MVP.</div>

@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, useApi } from "@/lib/api";
 import { cx, Loading, Mark } from "./ui";
+import { announceNavigation } from "./nav-progress";
 import { TourProvider, useTour } from "./tour";
 
 export interface Me {
@@ -68,7 +69,10 @@ export function Shell({ orgId, children }: { orgId: string; children: ReactNode 
               id="org-switch"
               data-tour="org"
               value={orgId}
-              onChange={(e) => router.push(e.target.value === "__new" ? "/onboarding" : `/o/${e.target.value}`)}
+              onChange={(e) => {
+                announceNavigation();
+                router.push(e.target.value === "__new" ? "/onboarding" : `/o/${e.target.value}`);
+              }}
               className="w-full rounded-lg border border-ink-700 bg-ink-850 px-2 py-1.5 text-[12.5px] text-ink-100"
             >
               {me.organizations.map((o) => (

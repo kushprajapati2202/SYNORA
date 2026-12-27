@@ -188,7 +188,9 @@ export const repositories = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    unique("repositories_provider_ext_uq").on(t.provider, t.repoExternalId),
+    // One live connection per provider repository. Disconnected rows keep their history and do not
+    // block the repository from being connected again (by this or another organisation).
+    uniqueIndex("repositories_provider_ext_live_uq").on(t.provider, t.repoExternalId).where(sql`${t.status} <> 'disconnected'`),
     unique("repositories_id_project_uq").on(t.id, t.projectId),
     foreignKey({ columns: [t.projectId, t.organizationId], foreignColumns: [projects.id, projects.organizationId] }).onDelete("cascade"),
   ],

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type FormHTMLAttributes, type ReactNode } from "react";
 
 export function cx(...c: Array<string | false | null | undefined>) {
   return c.filter(Boolean).join(" ");
@@ -69,14 +69,70 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
   );
 }
 
-export function Button({ children, onClick, type = "button", variant = "default", disabled, small }: { children: ReactNode; onClick?: () => void; type?: "button" | "submit"; variant?: "default" | "primary" | "danger" | "ghost"; disabled?: boolean; small?: boolean }) {
+/** Pending state of the closest AsyncForm, so its submit button can show progress. */
+const FormPending = createContext(false);
+
+export function Spinner({ className }: { className?: string }) {
+  return <span aria-hidden className={cx("inline-block h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent", className)} />;
+}
+
+/** Tracks a promise returned by an event handler; false again once it settles (or the component unmounts). */
+function usePending() {
+  const [pending, setPending] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  const track = (r: unknown) => {
+    if (!r || typeof (r as Promise<unknown>).then !== "function") return;
+    setPending(true);
+    (r as Promise<unknown>).then(
+      () => alive.current && setPending(false),
+      () => alive.current && setPending(false),
+    );
+  };
+  return [pending, track] as const;
+}
+
+/**
+ * A <form> whose async onSubmit disables its submit button and shows a spinner until it settles,
+ * so a slow request gives feedback and cannot be sent twice.
+ */
+export function AsyncForm({ onSubmit, children, ...rest }: Omit<FormHTMLAttributes<HTMLFormElement>, "onSubmit"> & { onSubmit: (e: FormEvent<HTMLFormElement>) => unknown }) {
+  const [pending, track] = usePending();
+  return (
+    <form
+      {...rest}
+      aria-busy={pending || undefined}
+      onSubmit={(e) => {
+        if (pending) {
+          e.preventDefault();
+          return;
+        }
+        track(onSubmit(e));
+      }}
+    >
+      <FormPending.Provider value={pending}>{children}</FormPending.Provider>
+    </form>
+  );
+}
+
+export function Button({ children, onClick, type = "button", variant = "default", disabled, small, loading }: { children: ReactNode; onClick?: () => unknown; type?: "button" | "submit"; variant?: "default" | "primary" | "danger" | "ghost"; disabled?: boolean; small?: boolean; loading?: boolean }) {
+  const [clicking, track] = usePending();
+  const formPending = useContext(FormPending);
+  const busy = !!loading || clicking || (type === "submit" && formPending);
   return (
     <button
       type={type}
-      onClick={onClick}
-      disabled={disabled}
+      onClick={onClick ? () => track(onClick()) : undefined}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
       className={cx(
         "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition disabled:cursor-not-allowed disabled:opacity-50",
+        busy && "disabled:cursor-wait disabled:opacity-80",
         small ? "px-2 py-1 text-[11.5px]" : "px-3 py-1.5 text-[12.5px]",
         variant === "primary" && "brand-gradient text-white shadow-[0_0_20px_-6px_rgba(25,211,255,0.6)] hover:brightness-110",
         variant === "default" && "border border-ink-600 bg-ink-800 text-ink-100 hover:border-ink-400",
@@ -84,6 +140,7 @@ export function Button({ children, onClick, type = "button", variant = "default"
         variant === "ghost" && "text-ink-300 hover:bg-ink-800 hover:text-ink-100",
       )}
     >
+      {busy && <Spinner />}
       {children}
     </button>
   );

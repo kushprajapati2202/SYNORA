@@ -2,7 +2,7 @@
 import { use, useState } from "react";
 import { api, timeAgo, useApi } from "@/lib/api";
 import { useOrg } from "@/components/shell";
-import { Badge, Button, Card, cx, Empty, ErrorBox, Field, inputCls, Loading, PageHeader, Table, Td } from "@/components/ui";
+import { Badge, Button, Card, cx, Empty, ErrorBox, Field, inputCls, Loading, PageHeader, Table, Td, AsyncForm } from "@/components/ui";
 
 const TOOLS = [
   { id: "claude_code", label: "Claude Code" },
@@ -77,7 +77,7 @@ export default function Agents({ params }: { params: Promise<{ orgId: string }> 
       <QuickConnect />
 
       <Card title="Manual token (tools without sign-in support)" className="mb-5">
-        <form
+        <AsyncForm
           className="grid gap-3 lg:grid-cols-4"
           onSubmit={async (e) => {
             e.preventDefault();
@@ -125,7 +125,7 @@ export default function Agents({ params }: { params: Promise<{ orgId: string }> 
             </div>
           </Field>
           <div className="flex items-end justify-end lg:col-span-2"><Button type="submit" variant="primary" disabled={!form.project_ids.length || !form.scopes.length}>Create installation</Button></div>
-        </form>
+        </AsyncForm>
       </Card>
 
       <ErrorBox error={error ?? list.error} onRetry={list.reload} />

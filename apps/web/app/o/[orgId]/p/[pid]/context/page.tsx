@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { api } from "@/lib/api";
-import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, TypeTag } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, TypeTag, AsyncForm } from "@/components/ui";
 
 const SECTIONS = ["overview", "architecture", "decisions", "contracts", "modules", "open_tasks", "known_issues"] as const;
 
@@ -16,7 +16,7 @@ export default function ContextPreview({ params }: { params: Promise<{ orgId: st
   return (
     <div className="space-y-4">
       <Card title="Preview what an agent receives from get_project_context">
-        <form
+        <AsyncForm
           className="grid gap-3 md:grid-cols-4"
           onSubmit={async (e) => {
             e.preventDefault();
@@ -31,7 +31,7 @@ export default function ContextPreview({ params }: { params: Promise<{ orgId: st
           <div className="md:col-span-2"><Field label="Task description"><input className={inputCls} required minLength={3} placeholder="Build the checkout UI that calls the payment API" value={task} onChange={(e) => setTask(e.target.value)} /></Field></div>
           <Field label="File paths (optional)"><input className={inputCls} placeholder="web/components/Checkout.jsx" value={files} onChange={(e) => setFiles(e.target.value)} /></Field>
           <div className="flex items-end"><Button type="submit" variant="primary">Retrieve context</Button></div>
-        </form>
+        </AsyncForm>
       </Card>
       <ErrorBox error={error} />
       {pkg && (

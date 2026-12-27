@@ -6,6 +6,7 @@
  */
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { announceNavigation } from "./nav-progress";
 
 interface Step {
   title: string;
@@ -174,7 +175,10 @@ export function TourProvider({ orgId, projectId, autoStart, children }: { orgId:
   const current = step === null ? null : STEPS[step]!;
   const want = current?.path?.(ids) ?? null;
   useEffect(() => {
-    if (want && path !== want) router.push(want);
+    if (want && path !== want) {
+      announceNavigation();
+      router.push(want);
+    }
   }, [want, path, router]);
 
   useEffect(() => {

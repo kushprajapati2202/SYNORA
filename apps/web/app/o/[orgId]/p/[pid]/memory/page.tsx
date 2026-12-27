@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import { KNOWLEDGE_STATUSES, KNOWLEDGE_TYPES, SOURCE_TYPES } from "@devmemory/shared";
 import { api, timeAgo, useApi } from "@/lib/api";
 import { useProject } from "@/components/shell";
-import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Loading, Table, Td, TypeTag } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Loading, Table, Td, TypeTag, AsyncForm } from "@/components/ui";
 
 export default function Memory({ params }: { params: Promise<{ orgId: string; pid: string }> }) {
   const { orgId, pid } = use(params);
@@ -20,18 +20,18 @@ export default function Memory({ params }: { params: Promise<{ orgId: string; pi
 
   return (
     <div className="space-y-4">
-      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setApplied(q); }}>
+      <AsyncForm className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setApplied(q); }}>
         <div className="min-w-[16rem] flex-1"><input aria-label="Search" className={inputCls} placeholder="Search decisions, contracts, modules, files…" value={q.q} onChange={(e) => setQ({ ...q, q: e.target.value })} /></div>
         <select aria-label="Type" className={inputCls + " w-auto"} value={q.type} onChange={(e) => setQ({ ...q, type: e.target.value })}><option value="">All types</option>{KNOWLEDGE_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
         <select aria-label="Status" className={inputCls + " w-auto"} value={q.status} onChange={(e) => setQ({ ...q, status: e.target.value })}><option value="">Live statuses</option>{KNOWLEDGE_STATUSES.map((t) => <option key={t}>{t}</option>)}</select>
         <select aria-label="Source" className={inputCls + " w-auto"} value={q.source_type} onChange={(e) => setQ({ ...q, source_type: e.target.value })}><option value="">All sources</option>{SOURCE_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
         <Button type="submit">Search</Button>
         {canCreate && <Button variant="primary" onClick={() => setShowNew(!showNew)}>+ Record knowledge</Button>}
-      </form>
+      </AsyncForm>
 
       {showNew && (
         <Card title="Record knowledge manually">
-          <form
+          <AsyncForm
             className="grid gap-3 md:grid-cols-4"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -51,7 +51,7 @@ export default function Memory({ params }: { params: Promise<{ orgId: string; pi
             <div className="md:col-span-2"><Field label="File paths" hint="Comma-separated, repository-relative. Used for change-impact detection."><input className={inputCls} value={form.file_paths} onChange={(e) => setForm({ ...form, file_paths: e.target.value })} /></Field></div>
             <div className="flex items-end justify-end"><Button type="submit" variant="primary">Save as reported</Button></div>
             <div className="md:col-span-4"><ErrorBox error={formError} /></div>
-          </form>
+          </AsyncForm>
         </Card>
       )}
 

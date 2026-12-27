@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { classifyFile, detectRoutes, extractPatchSignals, mentionedIdentifiers, parseManifests } from "../src/analysis.js";
-import { layersConnect, recordLayers, scopeTokens } from "../src/changes.js";
+import { classifyFile, detectRoutes, extractPatchSignals, fastapiPrefixes, findRoute, mentionedIdentifiers, parseManifests, routePathsMatch, withFastapiPrefixes } from "../src/analysis.js";
+import { layersConnect, recordLayers, revertedShas, revertedSubjects, scopeTokens } from "../src/changes.js";
 import { signGithubPayload, verifyGithubSignature, generateAgentToken, hashPassword, verifyPassword } from "../src/crypto.js";
 import { backoffMs } from "../src/outbox.js";
 import { redact } from "../src/audit.js";
@@ -90,10 +90,56 @@ describe("change scoping", () => {
 describe("detectRoutes", () => {
   it("finds Express routes and response fields", () => {
     const r = detectRoutes("src/routes/payments.js", "router.post('/api/v1/payments', async (req, res) => {\n  res.status(201).json({ id: p.id, status: p.state, amount: p.amount });\n});");
-    expect(r).toEqual([{ method: "POST", path: "/api/v1/payments", file: "src/routes/payments.js", responseFields: ["id", "status", "amount"] }]);
+    expect(r).toEqual([{ method: "POST", path: "/api/v1/payments", file: "src/routes/payments.js", responseFields: ["id", "status", "amount"], handler: expect.stringContaining("res.status(201)") }]);
+  });
+  it("keeps each FastAPI handler's own response fields and source", () => {
+    const text = '@router.get("/health")\ndef health():\n    return {"status": "ok", "rule_version": 1}\n\n@router.get("/rules")\ndef rules():\n    return {"rules_version": 1, "bands": []}\n';
+    const r = detectRoutes("backend/api/health.py", text);
+    expect(r.map((x) => [x.path, x.responseFields.includes("rule_version")])).toEqual([["/health", true], ["/rules", false]]);
+    expect(r[0]!.handler).not.toContain("/rules");
   });
   it("finds Next.js app router handlers", () => {
     expect(detectRoutes("app/api/orders/route.ts", "export async function GET() {}\nexport async function POST() {}").map((r) => `${r.method} ${r.path}`)).toEqual(["GET /api/orders", "POST /api/orders"]);
+  });
+});
+
+describe("route matching and FastAPI prefixes", () => {
+  it("matches routes regardless of parameter names and mount prefixes", () => {
+    expect(routePathsMatch("/api/cases/{case_id}", "/cases/{id}")).toBe(true);
+    expect(routePathsMatch("/api/v1/orders/:id", "/api/v1/orders/:orderId")).toBe(true);
+    expect(routePathsMatch("/api/rules", "/rules")).toBe(true);
+    expect(routePathsMatch("/api/xrules", "/rules")).toBe(false);
+    expect(routePathsMatch("/api/rules", "/")).toBe(false);
+    expect(findRoute([{ method: "GET", path: "/rules", file: "a.py", responseFields: [] }], "POST", "/api/rules")).toBeUndefined();
+  });
+  it("applies include_router and APIRouter prefixes to router files only", () => {
+    const texts = {
+      "backend/main.py": 'for m in mods:\n    app.include_router(m.router, prefix="/api")\n@app.get("/{p:path}")\n',
+      "backend/api/cases.py": 'router = APIRouter(prefix="/cases", tags=["cases"])\n@router.get("/{case_id}")\n',
+      "backend/api/health.py": 'router = APIRouter(tags=["health"])\n@router.get("/health")\n',
+    };
+    const p = fastapiPrefixes(texts);
+    expect(p.shared).toBe("/api");
+    const routes = withFastapiPrefixes(
+      [
+        { method: "GET", path: "/{case_id}", file: "backend/api/cases.py", responseFields: [] },
+        { method: "GET", path: "/health", file: "backend/api/health.py", responseFields: [] },
+        { method: "GET", path: "/{p:path}", file: "backend/main.py", responseFields: [] },
+      ],
+      p,
+    );
+    expect(routes.map((r) => r.path)).toEqual(["/api/cases/{case_id}", "/api/health", "/{p:path}"]);
+  });
+  it("applies no shared prefix when include_router calls disagree", () => {
+    expect(fastapiPrefixes({ "main.py": 'app.include_router(a.router, prefix="/api")\napp.include_router(b.router, prefix="/admin")' }).shared).toBe("");
+  });
+});
+
+describe("revert detection", () => {
+  it("reads reverted commits from git revert messages", () => {
+    expect(revertedShas(['Revert "Rename field"\n\nThis reverts commit A83AF0B1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7.'])).toEqual(["a83af0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7"]);
+    expect(revertedShas(["Fix typo"])).toEqual([]);
+    expect(revertedSubjects(['Revert "Rename rule_version to rules_version"', "Revert the thing"])).toEqual(["Rename rule_version to rules_version"]);
   });
 });
 

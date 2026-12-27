@@ -1,0 +1,2 @@
+ALTER TABLE "repositories" DROP CONSTRAINT "repositories_provider_ext_uq";--> statement-breakpoint
+CREATE UNIQUE INDEX "repositories_provider_ext_live_uq" ON "repositories" USING btree ("provider","repo_external_id") WHERE "repositories"."status" <> 'disconnected';

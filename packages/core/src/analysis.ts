@@ -266,6 +266,8 @@ export interface DetectedRoute {
   path: string;
   file: string;
   responseFields: string[];
+  /** The handler's source as the scan sliced it (used to tell whether a change touched this endpoint). */
+  handler?: string;
 }
 
 const ROUTE_PATTERNS: RegExp[] = [
@@ -280,7 +282,7 @@ export function detectRoutes(file: string, text: string): DetectedRoute[] {
   const nextApp = /(^|\/)app\/(.*\/)?api\/(.+)\/route\.[jt]s$/.exec(file);
   if (nextApp) {
     for (const m of text.matchAll(/export\s+(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE)\b/g)) {
-      out.push({ method: m[1]!, path: "/api/" + nextApp[3], file, responseFields: [] });
+      out.push({ method: m[1]!, path: "/api/" + nextApp[3], file, responseFields: [], handler: text });
     }
   }
   for (const re of ROUTE_PATTERNS) {
@@ -295,11 +297,62 @@ export function detectRoutes(file: string, text: string): DetectedRoute[] {
       for (const j of handler.matchAll(/(?:\.json|\.send|return)\(?\s*\{([^{}]{0,800})\}/g)) {
         for (const k of j[1]!.matchAll(/(?:^|[,{\s])["']?([A-Za-z_][A-Za-z0-9_]*)["']?\s*(?::|,|$)/g)) if (!NOISE.has(k[1]!)) fields.add(k[1]!);
       }
-      out.push({ method: m[1]!.toUpperCase(), path: m[2] || "/", file, responseFields: [...fields].slice(0, 30) });
+      out.push({ method: m[1]!.toUpperCase(), path: m[2] || "/", file, responseFields: [...fields].slice(0, 30), handler });
     }
   }
   const seen = new Set<string>();
   return out.filter((r) => (seen.has(r.method + r.path) ? false : (seen.add(r.method + r.path), true)));
+}
+
+const joinRoute = (...parts: string[]) => "/" + parts.map((p) => p.replace(/^\/+|\/+$/g, "")).filter(Boolean).join("/");
+
+/**
+ * FastAPI mount prefixes. `APIRouter(prefix="/cases")` prefixes the routes of its own file;
+ * `app.include_router(x.router, prefix="/api")` mounts routers elsewhere. When every include_router
+ * call in the repository uses the same prefix it is applied to all router files; when they differ the
+ * mapping is ambiguous for a static scan and no shared prefix is applied.
+ */
+export function fastapiPrefixes(texts: Record<string, string>): { shared: string; local: Record<string, string> } {
+  const included = new Set<string>();
+  const local: Record<string, string> = {};
+  for (const [file, text] of Object.entries(texts)) {
+    if (!file.endsWith(".py")) continue;
+    for (const m of text.matchAll(/\binclude_router\(([^)]*)\)/g)) {
+      const p = /\bprefix\s*=\s*["']([^"']*)["']/.exec(m[1]!);
+      included.add(p ? p[1]! : "");
+    }
+    const r = /\bAPIRouter\(([^)]*)\)/.exec(text);
+    if (r) local[file] = /\bprefix\s*=\s*["']([^"']*)["']/.exec(r[1]!)?.[1] ?? "";
+  }
+  return { shared: included.size === 1 ? [...included][0]! : "", local };
+}
+
+/** Apply FastAPI mount prefixes to routes detected in router files (routes on `@app` are left as they are). */
+export function withFastapiPrefixes(routes: DetectedRoute[], prefixes: { shared: string; local: Record<string, string> }): DetectedRoute[] {
+  return routes.map((r) => (r.file in prefixes.local ? { ...r, path: joinRoute(prefixes.shared, prefixes.local[r.file]!, r.path) } : r));
+}
+
+/** Route templates compared without parameter names: `/cases/{case_id}` matches `/cases/:id`. */
+function routeShape(path: string): string {
+  return path.replace(/\{[^}]*\}|:[A-Za-z_][A-Za-z0-9_]*|\[[^\]]*\]|<[^>]*>/g, "{}").replace(/\/+$/, "") || "/";
+}
+
+/**
+ * Whether a recorded route and a detected one are the same endpoint. A framework prefix (FastAPI
+ * `include_router(prefix="/api")`, an Express mount) may be on either side, so one path may end with the other.
+ */
+export function routePathsMatch(recorded: string, detected: string): boolean {
+  const a = routeShape(recorded);
+  const b = routeShape(detected);
+  if (a === b) return true;
+  const [long, short] = a.length > b.length ? [a, b] : [b, a];
+  // `short` starts with "/", so the suffix match always ends on a path-segment boundary.
+  return short !== "/" && long.endsWith(short);
+}
+
+/** The detected route for a recorded contract, if the file defines it. */
+export function findRoute(routes: DetectedRoute[], method: string | undefined, path: string): DetectedRoute | undefined {
+  return routes.find((r) => (!method || r.method === method.toUpperCase()) && routePathsMatch(path, r.path));
 }
 
 export function topLevelModules(files: string[]): Array<{ dir: string; files: number }> {

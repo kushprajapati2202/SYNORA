@@ -3,7 +3,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { useOrg } from "@/components/shell";
-import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Loading, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Loading, PageHeader, AsyncForm } from "@/components/ui";
 
 export default function Projects({ params }: { params: Promise<{ orgId: string }> }) {
   const { orgId } = use(params);
@@ -21,13 +21,13 @@ export default function Projects({ params }: { params: Promise<{ orgId: string }
       {canManage && (
         <div className="mb-5 grid gap-4 lg:grid-cols-3">
           <Card title="New client">
-            <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); try { await api(`/api/orgs/${orgId}/clients`, { body: { name: clientName } }); setClientName(""); clients.reload(); } catch (err) { setError(err as Error); } }}>
+            <AsyncForm className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); try { await api(`/api/orgs/${orgId}/clients`, { body: { name: clientName } }); setClientName(""); clients.reload(); } catch (err) { setError(err as Error); } }}>
               <input className={inputCls} required placeholder="Client name" value={clientName} onChange={(e) => setClientName(e.target.value)} />
               <Button type="submit">Add</Button>
-            </form>
+            </AsyncForm>
           </Card>
           <Card title="New project" className="lg:col-span-2">
-            <form
+            <AsyncForm
               className="grid gap-3 md:grid-cols-2"
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -51,7 +51,7 @@ export default function Projects({ params }: { params: Promise<{ orgId: string }
               <Field label="Framework / stack"><input className={inputCls} placeholder="e.g. Express + React" value={form.framework} onChange={(e) => setForm({ ...form, framework: e.target.value })} /></Field>
               <label className="flex items-center gap-2 text-ink-300"><input type="checkbox" checked={form.restricted} onChange={(e) => setForm({ ...form, restricted: e.target.checked })} /> Restricted — admins need explicit membership</label>
               <div className="flex justify-end"><Button type="submit" variant="primary">Create project</Button></div>
-            </form>
+            </AsyncForm>
           </Card>
         </div>
       )}

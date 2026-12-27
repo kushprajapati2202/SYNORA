@@ -373,7 +373,10 @@ export async function getKnowledgeDetail(dbs: Databases, actor: Actor, projectId
 }
 
 /** Turn free text into an OR prefix tsquery: robust for long task descriptions. */
-const QUERY_STOPWORDS = new Set(["the", "and", "for", "with", "that", "this", "from", "into", "what", "when", "where", "how", "are", "was", "will", "should", "need", "needs", "have", "has", "use", "using", "make", "add", "implement", "task", "work", "about", "our", "your", "its", "can", "not"]);
+export const QUERY_STOPWORDS = new Set(["the", "and", "for", "with", "that", "this", "from", "into", "what", "when", "where", "how", "are", "was", "will", "should", "need", "needs", "have", "has", "use", "using", "make", "add", "implement", "task", "work", "about", "our", "your", "its", "can", "not",
+  // Instruction verbs say what to do, not what the task is about. Left in, one incidental match
+  // ("writes the explanation") made them the rarest, heaviest term and pushed out on-topic records.
+  "write", "writing", "create", "build", "fix", "update", "change", "show", "help", "want", "please", "let", "also", "then", "just"]);
 
 /** The search terms of free text: lower-case words of 3–40 characters, stopwords removed, de-duplicated. */
 export function queryTerms(text: string, maxTerms = 24): string[] {

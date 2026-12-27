@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import {
   changeEvents,
   changeImpacts,
@@ -18,7 +18,7 @@ import type { z } from "zod";
 import { requireProject } from "./access.js";
 import type { Actor } from "./actor.js";
 import { audit } from "./audit.js";
-import { classifyFile, extractPatchSignals, mentionedIdentifiers, SENSITIVE_CATEGORIES, type FileCategory } from "./analysis.js";
+import { classifyFile, detectRoutes, extractPatchSignals, findRoute, mentionedIdentifiers, SENSITIVE_CATEGORIES, type DetectedRoute, type FileCategory } from "./analysis.js";
 import { AppError, notFound } from "./errors.js";
 import { sha256Hex, verifyGithubSignature } from "./crypto.js";
 import { normalizePullRequest, normalizePush } from "./github.js";
@@ -128,7 +128,7 @@ export async function receiveWebhook(dbs: Databases, secrets: WebhookSecrets, re
   const externalId = req.provider === "github" ? (typeof p?.repository?.id === "number" ? String(p.repository.id) : null) : gitlabProjectId(p);
 
   // Routing lookup crosses tenants by design: system connection, identifiers only.
-  const repo = externalId ? await dbs.system.query.repositories.findFirst({ where: and(eq(repositories.provider, req.provider), eq(repositories.repoExternalId, externalId)) }) : undefined;
+  const repo = externalId ? await dbs.system.query.repositories.findFirst({ where: and(eq(repositories.provider, req.provider), eq(repositories.repoExternalId, externalId), ne(repositories.status, "disconnected")) }) : undefined;
   const dec = (field: "webhook_secret" | "webhook_signing_token", v: string | null | undefined) => (repo ? (secrets.vault?.tryDecrypt(v, repoAad(repo.id, field)) ?? null) : null);
   const repoSecret = dec("webhook_secret", repo?.webhookSecretEnc);
 
@@ -204,6 +204,8 @@ export async function receiveWebhook(dbs: Databases, secrets: WebhookSecrets, re
           // Merge requests may arrive without a base SHA (GitLab): diff against the target branch instead.
           base_ref: norm.kind === "pull_request" ? norm.baseRef : undefined,
           commits: norm.kind === "push" ? norm.commits.map((c) => ({ id: c.id, message: c.message.split("\n")[0]!.slice(0, 200), author: c.author, added: c.added, modified: c.modified, removed: c.removed })) : [],
+          // `git revert` writes "This reverts commit <sha>." into the message body, which is not kept above.
+          reverts: norm.kind === "push" ? revertedShas(norm.commits.map((c) => c.message)) : [],
         },
       })
       .returning({ id: changeEvents.id });
@@ -225,6 +227,23 @@ export async function receiveWebhook(dbs: Databases, secrets: WebhookSecrets, re
 }
 
 // ── Asynchronous analysis (worker) ───────────────────────────────────
+
+/** Commit SHAs named by `git revert` messages ("This reverts commit <sha>."). */
+export function revertedShas(messages: string[]): string[] {
+  const out = new Set<string>();
+  for (const m of messages) for (const x of m.matchAll(/\bThis reverts commit ([0-9a-f]{7,40})\b/gi)) out.add(x[1]!.toLowerCase());
+  return [...out].slice(0, 20);
+}
+
+/** Subjects of reverted commits, from `Revert "<subject>"` titles (a fallback when the body is unavailable). */
+export function revertedSubjects(messages: string[]): string[] {
+  const out = new Set<string>();
+  for (const m of messages) {
+    const x = /^Revert "(.+)"$/.exec(m.split("\n")[0]!.trim());
+    if (x) out.add(x[1]!);
+  }
+  return [...out].slice(0, 20);
+}
 
 function dirOf(p: string) {
   const i = p.lastIndexOf("/");
@@ -260,6 +279,8 @@ export interface AnalysisResult {
   verified: number;
   stale: number;
   needs_review: number;
+  /** Records a revert restored to the status they had before the reverted commit. */
+  restored?: number;
   suggested_files: Array<{ path: string; reason: string }>;
   suggested_tests: string[];
   provider_error?: string;
@@ -371,6 +392,50 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
       await tx.insert(knowledgeSources).values({ organizationId, projectId: ev.projectId, knowledgeId: k.id, sourceType: "repository_evidence", externalRef: ev.url ?? `${repo.fullName}@${ev.commitSha}`, commitSha: ev.commitSha, prNumber: ev.prNumber, filePath: filePath ?? null, note: note.slice(0, 500) });
     };
 
+    // 1b. A revert undoes what the reverted commit did to memory: records it marked stale (and that
+    // nobody changed since) return to their earlier status, and its open impacts are resolved.
+    if (authoritative && ev.eventType === "push") {
+      const shas = Array.isArray(prior.reverts) ? (prior.reverts as unknown[]).map(String).filter((x) => /^[0-9a-f]{7,40}$/.test(x)) : [];
+      const subjects = revertedSubjects(((prior.commits ?? []) as Array<{ message?: string }>).map((c) => c.message ?? ""));
+      const conds = [
+        ...shas.map((x) => (x.length === 40 ? eq(changeEvents.commitSha, x) : sql`${changeEvents.commitSha} like ${x + "%"}`)),
+        ...(subjects.length ? [inArray(changeEvents.title, subjects)] : []),
+      ];
+      const originals = conds.length
+        ? await tx
+            .select()
+            .from(changeEvents)
+            .where(and(eq(changeEvents.repositoryId, repo.id), eq(changeEvents.eventType, "push"), ne(changeEvents.id, ev.id), lte(changeEvents.createdAt, ev.createdAt), or(...conds)))
+            .orderBy(desc(changeEvents.createdAt))
+            .limit(5)
+        : [];
+      for (const orig of originals) {
+        const origShort = orig.commitSha?.slice(0, 7) ?? "";
+        const open = await tx
+          .select()
+          .from(changeImpacts)
+          .where(and(eq(changeImpacts.changeEventId, orig.id), inArray(changeImpacts.impactStatus, ["possible_impact", "needs_review", "confirmed_impact"])));
+        for (const im of open) {
+          const k = await tx.query.knowledgeItems.findFirst({ where: eq(knowledgeItems.id, im.knowledgeId) });
+          if (!k) continue;
+          if (im.kind === "stale" && k.status === "stale" && origShort && k.staleReason?.startsWith(origShort)) {
+            const before = await tx.query.knowledgeVersions.findFirst({ where: and(eq(knowledgeVersions.knowledgeId, k.id), eq(knowledgeVersions.version, k.version - 1)) });
+            const prev = String((before?.snapshot as Record<string, unknown> | undefined)?.status ?? "");
+            if (prev === "verified" || prev === "reported" || prev === "disputed") {
+              const reason = `${shortSha} reverted ${origShort}, which had marked this record stale`;
+              await transitionInTx(tx, null, k, prev, reason, prev === "verified" ? { commitSha: ev.commitSha ?? undefined, verifiedBy: "system:revert" } : undefined);
+              await addImpact(k, "verification", "resolved", reason, 0.8, { reverted_commit: orig.commitSha });
+              result.restored = (result.restored ?? 0) + 1;
+            }
+          }
+          await tx
+            .update(changeImpacts)
+            .set({ impactStatus: "resolved", reviewedAt: new Date(), reviewNote: `Reverted by ${shortSha}` })
+            .where(eq(changeImpacts.id, im.id));
+        }
+      }
+    }
+
     // 2. Knowledge linked to changed files
     const changedPaths = [...categories.keys()];
     const dirs = [...new Set(changedPaths.map(dirOf).filter(Boolean))];
@@ -400,6 +465,43 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
     const addedIn = (paths: string[]) =>
       [...signals.addedKeys, ...signals.addedRequestFields, ...signals.addedRoutes].filter((id) => (signals.addedOrigins[id] ?? []).some((o) => paths.some((p) => p === o || movedTo.get(p) === o)));
     const affectedScopes = new Set(changedPaths.flatMap(scopeTokens));
+    // Routes as the changed files define them after this change, to tell which endpoint lost a field.
+    const routeCache = new Map<string, Promise<DetectedRoute[] | null>>();
+    const routesAt = (path: string, ref: string | null | undefined) => {
+      const key = `${ref}:${path}`;
+      if (!routeCache.has(key)) {
+        routeCache.set(
+          key,
+          provider && ref && isSafeRef(ref) && !ZERO_SHA.test(ref)
+            ? provider.readFile(repo, path, ref, 400_000).then((t) => (t == null ? null : detectRoutes(path, t))).catch(() => null)
+            : Promise.resolve(null),
+        );
+      }
+      return routeCache.get(key)!;
+    };
+    const routesIn = (path: string) => (deleted.has(path) ? Promise.resolve(null) : routesAt(path, ev.commitSha));
+    /** True when the contract's endpoint exists before and after the change with an identical handler. */
+    const handlerUnchanged = async (k: KnowledgeRow, files: string[], after: DetectedRoute | undefined) => {
+      const content = (k.content ?? {}) as Record<string, unknown>;
+      if (!after?.handler || typeof content.path !== "string" || ev.eventType !== "push") return false;
+      const before = findRoute((await routesAt(after.file, ev.beforeSha)) ?? [], typeof content.method === "string" ? content.method : undefined, content.path);
+      return !!before?.handler && before.handler === after.handler && files.includes(after.file);
+    };
+    /**
+     * For an API contract, drop removed identifiers its own endpoint still returns: renaming a field in
+     * one handler must not mark every contract in the same file stale. Unknown (no file contents, or the
+     * route is not found) keeps the identifier, so the check only ever removes false alarms.
+     */
+    const contractRoute = async (k: KnowledgeRow, files: string[]) => {
+      const content = (k.content ?? {}) as Record<string, unknown>;
+      if (k.type !== "api_contract" || typeof content.path !== "string") return undefined;
+      const method = typeof content.method === "string" ? content.method : undefined;
+      for (const f of files) {
+        const route = findRoute((await routesIn(f)) ?? [], method, content.path);
+        if (route) return route;
+      }
+      return undefined;
+    };
 
     for (const k of linked) {
       const link = fileLink(k.filePaths, categories);
@@ -409,7 +511,10 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
       const sensitive = linkedFiles.some((p) => SENSITIVE_CATEGORIES.has(categories.get(p) ?? "other"));
       const text = knowledgeText(k);
       const content = (k.content ?? {}) as Record<string, unknown>;
-      const fieldMentions = mentionedIdentifiers(text, removedFrom(removedFieldIds, linkedFiles));
+      const mentionedRemoved = mentionedIdentifiers(text, removedFrom(removedFieldIds, linkedFiles));
+      const route = k.type === "api_contract" ? await contractRoute(k, linkedFiles) : undefined;
+      // The contract's own endpoint still returns it: the field went away elsewhere in the file.
+      const fieldMentions = route ? mentionedRemoved.filter((id) => id.startsWith("/") || !route.responseFields.includes(id)) : mentionedRemoved;
       // A request input the handler stopped reading invalidates a contract that lists it as a
       // request field. Free text that mentions the same word may describe the response instead.
       const requestIds = removedFrom(signals.removedRequestFields, linkedFiles);
@@ -423,9 +528,17 @@ export async function processChangeEvent(dbs: Databases, providers: ProviderReso
       const allCited = k.filePaths.length > 0 && k.filePaths.every((p) => categories.has(p) || (p.endsWith("/") && changedPaths.some((c) => c.startsWith(p))));
       const recordedBeforeChange = k.createdAt.getTime() <= ev.occurredAt.getTime() + graceMs;
       const listed = new Set([...listedRequest, ...(Array.isArray(content.response_fields) ? (content.response_fields as unknown[]).map(String) : [])]);
-      const unlistedAdded = k.type === "api_contract" && listed.size ? addedIn(linkedFiles).filter((id) => !id.startsWith("/") && !listed.has(id)) : [];
+      // The commit changed the file but not this endpoint's handler: neither evidence nor a reason to review.
+      const untouchedEndpoint = !invalidating.length && (await handlerUnchanged(k, linkedFiles, route));
+      const unlistedAdded =
+        k.type === "api_contract" && listed.size
+          ? addedIn(linkedFiles).filter((id) => !id.startsWith("/") && !listed.has(id) && (!route || route.responseFields.includes(id)))
+          : [];
 
-      if (invalidating.length && !intent) {
+      if (untouchedEndpoint) {
+        // Decided: nothing to record, and the name-based pass below must not reconsider it.
+        touched.add(k.id);
+      } else if (invalidating.length && !intent) {
         // Field-level evidence: the record describes something the diff removed or renamed.
         const reason = `${shortSha} removed or renamed ${invalidating.map((m) => `\`${m}\``).join(", ")} in ${linkedFiles.slice(0, 3).join(", ")}`;
         await addImpact(k, "stale", "possible_impact", reason, 0.85, { files: linkedFiles, identifiers: invalidating });

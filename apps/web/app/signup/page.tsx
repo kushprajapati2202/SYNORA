@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { AuthFrame } from "@/components/shell";
-import { Button, ErrorBox, Field, inputCls } from "@/components/ui";
+import { Button, ErrorBox, Field, inputCls, AsyncForm } from "@/components/ui";
 
 function SignupForm() {
   const next = useSearchParams().get("next");
@@ -12,7 +12,7 @@ function SignupForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   return (
-    <form
+    <AsyncForm
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -34,7 +34,7 @@ function SignupForm() {
       <ErrorBox error={error} />
       <Button type="submit" variant="primary" disabled={busy}>{busy ? "Creating…" : "Create account"}</Button>
       <p className="text-ink-400">Already registered? <Link className="text-brand-cyan" href="/login">Sign in</Link></p>
-    </form>
+    </AsyncForm>
   );
 }
 

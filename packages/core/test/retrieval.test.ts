@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filePathOverlap, scoreFact } from "../src/retrieval.js";
-import { buildOrTsQuery } from "../src/knowledge.js";
+import { buildOrTsQuery, queryTerms } from "../src/knowledge.js";
 import { redactSecrets, toBlackboardEntry } from "../src/irys.js";
 
 const base = { textMatch: 0.2, fileMatch: 0, moduleMatch: false, pinned: false, sourceType: "agent_report", ageDays: 1, hasOpenImpact: false };
@@ -45,5 +45,12 @@ describe("Irys mapping", () => {
     expect(toBlackboardEntry(k, null).content).not.toContain("sk-live");
     expect(redactSecrets("-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----")).toBe("[REDACTED]");
     expect(redactSecrets("token=ghp_" + "a".repeat(36))).toBe("token=[REDACTED]");
+  });
+});
+
+describe("queryTerms", () => {
+  it("keeps the topic of a task and drops instruction verbs", () => {
+    expect(queryTerms("Write tests for the rules endpoint")).toEqual(["tests", "rules", "endpoint"]);
+    expect(queryTerms("Please fix and update the checkout payment flow")).toEqual(["checkout", "payment", "flow"]);
   });
 });

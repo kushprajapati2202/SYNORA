@@ -2,7 +2,7 @@
 import { use, useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { useProject } from "@/components/shell";
-import { Button, Card, ErrorBox, Field, inputCls, Loading, Table, Td } from "@/components/ui";
+import { Button, Card, ErrorBox, Field, inputCls, Loading, Table, Td, AsyncForm } from "@/components/ui";
 
 export default function ProjectSettings({ params }: { params: Promise<{ orgId: string; pid: string }> }) {
   const { orgId, pid } = use(params);
@@ -43,14 +43,14 @@ export default function ProjectSettings({ params }: { params: Promise<{ orgId: s
           ))}
         </Table>
         {can("member.manage") && (
-          <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void run(() => api(`${base}/members`, { method: "PUT", body: add })); }}>
+          <AsyncForm className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); return run(() => api(`${base}/members`, { method: "PUT", body: add })); }}>
             <select className={inputCls} required value={add.user_id} onChange={(e) => setAdd({ ...add, user_id: e.target.value })}>
               <option value="">Add organisation member…</option>
               {candidates.map((m: any) => <option key={m.userId} value={m.userId}>{m.displayName} ({m.email})</option>)}
             </select>
             <select className={inputCls + " w-auto"} value={add.role} onChange={(e) => setAdd({ ...add, role: e.target.value })}><option>developer</option><option>lead</option><option>viewer</option></select>
             <Button type="submit">Add</Button>
-          </form>
+          </AsyncForm>
         )}
       </Card>
       <div className="space-y-4">

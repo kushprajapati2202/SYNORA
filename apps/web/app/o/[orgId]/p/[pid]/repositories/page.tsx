@@ -2,7 +2,7 @@
 import { Fragment, use, useState } from "react";
 import { api, shortSha, timeAgo, useApi } from "@/lib/api";
 import { useProject } from "@/components/shell";
-import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Loading, Table, Td } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Loading, Table, Td, AsyncForm } from "@/components/ui";
 
 type Provider = "github" | "gitlab";
 type WebhookSetup = { url: string; secret: string | null; uses_server_secret: boolean; instructions: string };
@@ -167,7 +167,7 @@ export default function Repositories({ params }: { params: Promise<{ orgId: stri
             </div>
           }
         >
-          <form className="grid gap-3 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); void connect(); }}>
+          <AsyncForm className="grid gap-3 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); return connect(); }}>
             <Field label={provider === "github" ? "Repository" : "Project path"} hint={provider === "github" ? "owner/name" : "group/project, subgroups allowed"}>
               <input className={inputCls} required placeholder={provider === "github" ? "acme/shop" : "acme/web/shop"} value={form.full_name} onChange={set("full_name")} />
             </Field>
@@ -199,7 +199,7 @@ export default function Repositories({ params }: { params: Promise<{ orgId: stri
               </Field>
             )}
             <div className="flex items-end justify-end md:col-start-3"><Button type="submit" variant="primary">Connect & analyse</Button></div>
-          </form>
+          </AsyncForm>
           <p className="mt-3 text-[12px] text-ink-400">
             After connecting you get the webhook URL and a per-repository secret{storage ? "" : " (or the server-wide secret, since credential storage is disabled)"}. Without an access token, change analysis uses webhook metadata only: file-level verification works, field-level stale detection needs diff access.
           </p>
