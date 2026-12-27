@@ -43,12 +43,20 @@ fi
 COMMON_ENV="PUBLIC_API_URL=$URL,WEB_ORIGIN=$URL,COOKIE_SECURE=true,DEVMEMORY_ALLOW_LOCAL_REPOS=false,GITLAB_ALLOWED_HOSTS=${GITLAB_ALLOWED_HOSTS//,/;},LOG_LEVEL=info"
 # Optional one-click demo sign-in (public demos / judging only): DEMO_EMAIL in config.env.
 [[ -n "${DEMO_EMAIL:-}" ]] && COMMON_ENV="$COMMON_ENV,DEVMEMORY_DEMO_EMAIL=$DEMO_EMAIL"
+# Optional Gemini on Vertex AI (AI_PROVIDER=vertex in config.env; setup.sh grants the role).
+API_AI_ENV=""
+WORKER_AI_ENV=""
+if [[ "${AI_PROVIDER:-}" == "vertex" ]]; then
+  AI_BASE="DEVMEMORY_AI_PROVIDER=vertex,GOOGLE_CLOUD_PROJECT=$PROJECT_ID,DEVMEMORY_VERTEX_LOCATION=global"
+  API_AI_ENV=",$AI_BASE,DEVMEMORY_CONTEXT_RERANK=${AI_CONTEXT_RERANK:-on},DEVMEMORY_RERANK_MODEL=${AI_MODEL:-gemini-3.5-flash},DEVMEMORY_RERANK_EFFORT=low,DEVMEMORY_RERANK_TIMEOUT_MS=10000"
+  WORKER_AI_ENV="$(echo "$AI_BASE,DEVMEMORY_SEMANTIC_REVIEW=${AI_SEMANTIC_REVIEW:-advisory},DEVMEMORY_SEMANTIC_MODEL=${AI_MODEL:-gemini-3.5-flash},DEVMEMORY_SEMANTIC_EFFORT=medium" | tr ',' '\n')"
+fi
 
 say "Deploying API (Cloud Run)"
 gcloud run deploy devmemory-api --image "$REPO/api:$TAG" --region "$REGION" --service-account "$(sa devmemory-api)" \
   "${VPC_FLAGS[@]}" --ingress internal-and-cloud-load-balancing --allow-unauthenticated \
   --min-instances 1 --max-instances 10 --cpu 1 --memory 1Gi --concurrency 80 \
-  --set-env-vars "^|^$(echo "$COMMON_ENV,TRUST_PROXY=2,IRYS_ADAPTER=disabled$REDIS_ENV" | tr ',' '|' | tr ';' ',')" \
+  --set-env-vars "^|^$(echo "$COMMON_ENV,TRUST_PROXY=2,IRYS_ADAPTER=disabled$REDIS_ENV$API_AI_ENV" | tr ',' '|' | tr ';' ',')" \
   --set-secrets "$SECRETS_DB,DEVMEMORY_ENCRYPTION_KEY=devmemory-encryption-key:latest,GITHUB_WEBHOOK_SECRET=devmemory-github-webhook-secret:latest"
 
 say "Deploying dashboard (Cloud Run)"
@@ -85,7 +93,7 @@ if ! exists gcloud compute url-maps describe devmemory-http-redirect --global; t
 fi
 
 say "Worker VM (Container-Optimized OS + persistent disk)"
-WORKER_ENV=$(printf 'IRYS_ADAPTER=blackboard\nIRYS_BLACKBOARD_COMMAND=node-local\nGITLAB_ALLOWED_HOSTS=%s\nPUBLIC_API_URL=%s\nWEB_ORIGIN=%s\nLOG_LEVEL=info\n' "$GITLAB_ALLOWED_HOSTS" "$URL" "$URL")
+WORKER_ENV=$(printf 'IRYS_ADAPTER=blackboard\nIRYS_BLACKBOARD_COMMAND=node-local\nGITLAB_ALLOWED_HOSTS=%s\nPUBLIC_API_URL=%s\nWEB_ORIGIN=%s\nLOG_LEVEL=info\n%s\n' "$GITLAB_ALLOWED_HOSTS" "$URL" "$URL" "$WORKER_AI_ENV")
 META_FILE=$(mktemp)
 printf '%s' "$WORKER_ENV" >"$META_FILE"
 if ! exists gcloud compute instances describe devmemory-worker --zone "$ZONE"; then

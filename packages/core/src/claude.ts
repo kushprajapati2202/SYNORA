@@ -1,5 +1,6 @@
 /**
- * Claude, for the two optional language-model features. Both are off by default.
+ * Claude or Gemini, for the two optional language-model features. Both are off by default.
+ * Provider: DEVMEMORY_AI_PROVIDER (see aiProviderFromEnv); Gemini lives in gemini.ts.
  *
  * - Semantic review of code changes (semantic-stage.ts), run by the worker.
  *     DEVMEMORY_SEMANTIC_REVIEW     off (default) | advisory | assertive
@@ -19,6 +20,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { ContextReranker } from "./rerank.js";
 import { llmReranker } from "./rerank.js";
+import { geminiCompleter } from "./gemini.js";
 import type { CompletionResult, TextCompleter } from "./semantic-review.js";
 import type { SemanticMode, SemanticStageOptions } from "./semantic-stage.js";
 
@@ -86,6 +88,28 @@ export function claudeCompleter(opts: { model?: string; effort?: Effort; client?
   };
 }
 
+export type AiProvider = "anthropic" | "vertex";
+
+/** DEVMEMORY_AI_PROVIDER = anthropic (default) | vertex (Gemini on Vertex AI, billed to GOOGLE_CLOUD_PROJECT). */
+export function aiProviderFromEnv(env: NodeJS.ProcessEnv = process.env): AiProvider {
+  const raw = (env.DEVMEMORY_AI_PROVIDER ?? "").trim().toLowerCase();
+  if (raw === "vertex" || raw === "vertex-ai" || raw === "gemini") return "vertex";
+  if (raw === "anthropic" || raw === "claude" || raw === "") return "anthropic";
+  throw new Error(`DEVMEMORY_AI_PROVIDER must be anthropic or vertex (got ${raw})`);
+}
+
+function completerFor(env: NodeJS.ProcessEnv, model: string | undefined, effort: Effort, schema: Record<string, unknown>): TextCompleter {
+  const provider = aiProviderFromEnv(env);
+  // A Claude model name left over from .env.example means "use the provider's default".
+  const geminiModel = model?.startsWith("claude") ? undefined : model;
+  if (provider === "vertex") {
+    const project = env.DEVMEMORY_VERTEX_PROJECT || env.GOOGLE_CLOUD_PROJECT;
+    if (!project) throw new Error("DEVMEMORY_AI_PROVIDER=vertex needs GOOGLE_CLOUD_PROJECT");
+    return geminiCompleter({ model: geminiModel, effort, schema, vertex: { project, location: env.DEVMEMORY_VERTEX_LOCATION || undefined } });
+  }
+  return claudeCompleter({ model: model?.startsWith("gemini") ? undefined : model, effort, schema });
+}
+
 /** The reviewer the environment asks for, or undefined when semantic review is off. */
 export function semanticReviewerFromEnv(env: NodeJS.ProcessEnv = process.env): { completer: TextCompleter; options: SemanticStageOptions } | undefined {
   const mode = (env.DEVMEMORY_SEMANTIC_REVIEW ?? "off").toLowerCase();
@@ -94,7 +118,7 @@ export function semanticReviewerFromEnv(env: NodeJS.ProcessEnv = process.env): {
   const effort = (env.DEVMEMORY_SEMANTIC_EFFORT ?? "medium") as Effort;
   if (!["low", "medium", "high"].includes(effort)) throw new Error(`DEVMEMORY_SEMANTIC_EFFORT must be low, medium or high (got ${effort})`);
   return {
-    completer: claudeCompleter({ model: env.DEVMEMORY_SEMANTIC_MODEL || undefined, effort }),
+    completer: completerFor(env, env.DEVMEMORY_SEMANTIC_MODEL || undefined, effort, VERDICT_SCHEMA),
     options: { mode: mode as SemanticMode },
   };
 }
@@ -107,7 +131,7 @@ export function contextRerankerFromEnv(env: NodeJS.ProcessEnv = process.env): Co
   const effort = (env.DEVMEMORY_RERANK_EFFORT ?? "low") as Effort;
   if (!["low", "medium", "high"].includes(effort)) throw new Error(`DEVMEMORY_RERANK_EFFORT must be low, medium or high (got ${effort})`);
   const timeoutMs = Number(env.DEVMEMORY_RERANK_TIMEOUT_MS ?? 8000);
-  return llmReranker(claudeCompleter({ model: env.DEVMEMORY_RERANK_MODEL || undefined, effort, schema: RELEVANCE_SCHEMA }), { timeoutMs });
+  return llmReranker(completerFor(env, env.DEVMEMORY_RERANK_MODEL || undefined, effort, RELEVANCE_SCHEMA), { timeoutMs });
 }
 
 const RELEVANCE_SCHEMA = {

@@ -85,6 +85,20 @@ describe("semantic review stage", () => {
     expect(impacts.some((i) => i.impactStatus === "possible_impact" && i.kind === "stale")).toBe(true);
     expect(impacts.some((i) => i.kind === "semantic")).toBe(false);
     expect(await statusOf(w, p.projectId, order)).toBe("stale");
+    // The model's dissent sits next to the git flag for the reviewer.
+    const flag = impacts.find((i) => i.kind === "stale");
+    expect(flag.evidence.ai).toMatchObject({ model: "scripted", verdict: "unaffected", reason: "Looks cosmetic." });
+  });
+
+  it("records the model's agreement on a git flag and the review summary on the change", async () => {
+    w = await createWorld({ semantic: { completer: scripted({ "Get order": { verdict: "invalidated", confidence: 0.9, reason: "status was renamed to orderStatus." } }), options: { mode: "advisory" } } });
+    const { p, order } = await setup(w, "agree");
+    const { changeEventId } = await pushChange(w, p, "rename status", RENAME_CHANGE);
+    const impacts = await impactsFor(w, p.projectId, changeEventId, order);
+    expect(impacts.filter((i) => i.kind === "semantic")).toHaveLength(0);
+    expect(impacts.find((i) => i.kind === "stale").evidence.ai).toMatchObject({ verdict: "invalidated", confidence: 0.9 });
+    const detail = await w.owner.ok("GET", `/api/orgs/${w.orgId}/projects/${p.projectId}/changes/${changeEventId}`);
+    expect(detail.event.analysis.semantic_review).toMatchObject({ provider: "scripted", mode: "advisory", confirmations: 1, added_reviews: 0 });
   });
 
   it("keeps the deterministic result when the model fails", async () => {
@@ -100,7 +114,9 @@ describe("semantic review stage", () => {
     const calls = { n: 0 };
     w = await createWorld({ semantic: { completer: scripted({}, calls), options: { mode: "advisory" } } });
     const { p } = await setup(w, "docs");
-    await pushChange(w, p, "docs", { write: { "README.md": "# Users\n" } });
+    const { changeEventId } = await pushChange(w, p, "docs", { write: { "README.md": "# Users\n" } });
     expect(calls.n).toBe(0);
+    const detail = await w.owner.ok("GET", `/api/orgs/${w.orgId}/projects/${p.projectId}/changes/${changeEventId}`);
+    expect(detail.event.analysis.semantic_review).toEqual({ provider: "scripted", mode: "advisory", skipped: "docs or tests only" });
   });
 });

@@ -41,6 +41,36 @@ export function Badge({ status, children, title }: { status?: string; children?:
   );
 }
 
+/** Marks output that came from a language model, so it is never mistaken for git evidence. */
+export function AiTag({ model, title }: { model?: string; title?: string }) {
+  return (
+    <span title={title ?? (model ? `Produced by ${model}` : "Produced by a language model")} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-brand-violet/15 px-1.5 py-0.5 text-[11px] font-medium text-violet-200 ring-1 ring-inset ring-brand-violet/40">
+      <span aria-hidden>✦</span>AI{model ? <span className="font-mono text-[10px] text-violet-300/80">{model}</span> : null}
+    </span>
+  );
+}
+
+const AI_VERDICT: Record<string, string> = { invalidated: "agrees: no longer true", review: "agrees: needs a look", unaffected: "disagrees: probably still true" };
+
+/** Why a change affects a record, with the model's second opinion on git-raised flags. */
+export function ImpactReason({ impact }: { impact: { kind: string; reason: string; evidence?: any } }) {
+  const ai = impact.evidence?.ai;
+  if (impact.kind === "semantic") {
+    return <span className="flex flex-wrap items-start gap-1.5"><AiTag model={impact.evidence?.reviewer} /><span>{String(impact.reason).replace(/^Semantic review of [^:]+:\s*/, "")}</span></span>;
+  }
+  return (
+    <>
+      <span>{impact.reason}</span>
+      {ai && (
+        <span className="mt-1 flex flex-wrap items-start gap-1.5 text-[12px] text-violet-200/90">
+          <AiTag model={ai.model} title={`Second opinion from ${ai.model}, confidence ${ai.confidence}`} />
+          <span><b className="font-medium">{AI_VERDICT[ai.verdict] ?? ai.verdict}.</b> {ai.reason}</span>
+        </span>
+      )}
+    </>
+  );
+}
+
 export function TypeTag({ type }: { type: string }) {
   return <span className="rounded bg-ink-800 px-1.5 py-0.5 font-mono text-[10.5px] uppercase tracking-wide text-ink-300">{type.replace(/_/g, " ")}</span>;
 }

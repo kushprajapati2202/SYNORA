@@ -2,7 +2,37 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { api } from "@/lib/api";
-import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, TypeTag, AsyncForm } from "@/components/ui";
+import { AiTag, Badge, Button, Card, Empty, ErrorBox, Field, inputCls, TypeTag, AsyncForm } from "@/components/ui";
+
+const FILTER_NOTE: Record<string, string> = {
+  skipped: "Too few matched facts to be worth filtering; everything retrieval found is shown.",
+  failed: "The model call failed, so nothing was removed.",
+  timeout: "The model did not answer in time, so nothing was removed.",
+};
+
+function AiFilter({ f, orgId, pid }: { f: any; orgId: string; pid: string }) {
+  return (
+    <Card title={<span className="flex items-center gap-2">AI relevance filter <AiTag model={f.model} /></span>} className="border-brand-violet/30 xl:col-span-2">
+      {f.status !== "applied" ? <p className="text-ink-400">{FILTER_NOTE[f.status] ?? f.status}</p> : !f.removed.length ? (
+        <p className="text-ink-300">{f.model} read every matched fact against the task and kept all of them ({(f.ms / 1000).toFixed(1)} s).</p>
+      ) : (
+        <>
+          <p className="mb-2 text-ink-300">Retrieval matched these by words or files, but {f.model} rated them unrelated to this task, so the agent does not receive them ({(f.ms / 1000).toFixed(1)} s):</p>
+          <ul className="space-y-1">
+            {f.removed.map((r: any) => (
+              <li key={r.id} className="flex flex-wrap items-center gap-2">
+                <TypeTag type={r.type} />
+                <Link className="text-ink-300 line-through decoration-ink-600 hover:text-brand-cyan" href={`/o/${orgId}/p/${pid}/memory/${r.id}`}>{r.title}</Link>
+                <span className="font-mono text-[11px] text-ink-400">{r.section.replace("_", " ")} · relevance {r.relevance.toFixed(2)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className="mt-2 text-[11px] text-ink-400">The filter can only remove facts. It never adds or edits them, and never removes the overview, project-wide decisions or urgent open work.</p>
+    </Card>
+  );
+}
 
 const SECTIONS = ["overview", "architecture", "decisions", "contracts", "modules", "open_tasks", "known_issues"] as const;
 
@@ -42,6 +72,7 @@ export default function ContextPreview({ params }: { params: Promise<{ orgId: st
           </div>
           {raw ? <pre className="scroll-thin max-h-[70vh] overflow-auto rounded-xl bg-ink-950 p-4 font-mono text-[12px]">{JSON.stringify(pkg, null, 2)}</pre> : (
             <div className="grid gap-4 xl:grid-cols-2">
+              {pkg.ai_filter && <AiFilter f={pkg.ai_filter} orgId={orgId} pid={pid} />}
               {!!pkg.warnings.length && (
                 <Card title="Warnings" className="border-amber-400/30 xl:col-span-2">
                   <ul className="space-y-1">{pkg.warnings.map((w: any, i: number) => <li key={i} className="flex gap-2"><Badge status={w.status} /><span className="text-amber-100">{w.message}</span></li>)}</ul>

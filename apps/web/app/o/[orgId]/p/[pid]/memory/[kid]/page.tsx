@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { api, shortSha, timeAgo, useApi } from "@/lib/api";
-import { Badge, Button, Card, Empty, ErrorBox, inputCls, Loading, TypeTag } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, inputCls, Loading, TypeTag, ImpactReason } from "@/components/ui";
 
 const ACTIONS: Array<{ to: string; label: string; perm: string; variant?: "primary" | "danger" }> = [
   { to: "verified", label: "Verify", perm: "knowledge.verify", variant: "primary" },
@@ -77,7 +77,7 @@ export default function KnowledgeDetail({ params }: { params: Promise<{ orgId: s
                 <li key={impact.id} className="flex items-start justify-between gap-3 py-2">
                   <div>
                     <Link href={`${base}/changes/${event.id}`} className="hover:text-brand-cyan"><span className="mr-2 font-mono text-[12px] text-ink-400">{event.prNumber ? `#${event.prNumber}` : shortSha(event.commitSha)}</span>{event.title}</Link>
-                    <div className="text-ink-400">{impact.reason}</div>
+                    <div className="text-ink-400"><ImpactReason impact={impact} /></div>
                   </div>
                   <Badge status={impact.impactStatus} />
                 </li>

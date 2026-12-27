@@ -72,6 +72,10 @@ jobs:
           ENABLE_REDIS=false
           GITLAB_ALLOWED_HOSTS=gitlab.com
           DEMO_EMAIL=owner@acme.test
+          AI_PROVIDER=vertex
+          AI_MODEL=gemini-3.5-flash
+          AI_SEMANTIC_REVIEW=advisory
+          AI_CONTEXT_RERANK=on
           EOF
       - name: Deploy
         run: TAG="${GITHUB_SHA::12}" bash infra/gcp/deploy.sh

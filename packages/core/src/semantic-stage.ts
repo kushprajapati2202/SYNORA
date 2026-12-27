@@ -43,6 +43,8 @@ export interface SemanticStageResult {
   added_reviews: number;
   marked_stale: number;
   disagreements: number;
+  /** Git-raised flags the model agreed with. */
+  confirmations: number;
   cost_usd: number | null;
   ms: number;
 }
@@ -96,7 +98,7 @@ export async function processSemanticReview(
   const mode = opts.mode ?? "advisory";
   const minConfidence = opts.minConfidence ?? 0.5;
   const staleConfidence = opts.staleConfidence ?? 0.8;
-  const empty = (skipped: string): SemanticStageResult => ({ provider: completer.name, skipped, records_reviewed: 0, added_reviews: 0, marked_stale: 0, disagreements: 0, cost_usd: null, ms: 0 });
+  const empty = (skipped: string): SemanticStageResult => ({ provider: completer.name, skipped, records_reviewed: 0, added_reviews: 0, marked_stale: 0, disagreements: 0, confirmations: 0, cost_usd: null, ms: 0 });
 
   // Read phase: no transaction is held while the model runs.
   const prep = await withTenant(dbs.app, organizationId, async (tx) => {
@@ -107,7 +109,14 @@ export async function processSemanticReview(
   });
   const { ev, repo } = prep;
   const analysis = (ev.analysis ?? {}) as Record<string, any>;
-  if (analysis.authoritative === false) return empty("not a default-branch change");
+  // Record why the model did not run, so the change page can say so.
+  const skip = async (reason: string): Promise<SemanticStageResult> => {
+    await withTenant(dbs.app, organizationId, (tx) =>
+      tx.update(changeEvents).set({ analysis: sql`coalesce(${changeEvents.analysis}, '{}'::jsonb) || jsonb_build_object('semantic_review', ${JSON.stringify({ provider: completer.name, mode, skipped: reason })}::jsonb)` }).where(eq(changeEvents.id, ev.id)),
+    );
+    return empty(reason);
+  };
+  if (analysis.authoritative === false) return skip("not a default-branch change");
   let provider: ReturnType<ProviderResolver> = null;
   try {
     provider = providers(repo);
@@ -116,21 +125,21 @@ export async function processSemanticReview(
   }
   const { files } = await loadChangedFiles(ev, repo, provider);
   const withPatch = files.filter((f) => f.patch || f.status === "removed" || f.status === "renamed");
-  if (!withPatch.length) return empty("no diff available");
+  if (!withPatch.length) return skip("no diff available");
   // Comment-, docs- and test-only changes cannot change what a record says.
-  if (withPatch.every((f) => ["docs", "test"].includes(classifyFile(f.path)))) return empty("docs or tests only");
+  if (withPatch.every((f) => ["docs", "test"].includes(classifyFile(f.path)))) return skip("docs or tests only");
 
   const changedPaths = [...new Set(files.flatMap((f) => (f.previousPath ? [f.path, f.previousPath] : [f.path])))];
   const identifiers = [...(analysis.removed_identifiers ?? []), ...(analysis.removed_routes ?? []), ...(analysis.added_identifiers ?? [])].map(String);
   const records = await withTenant(dbs.app, organizationId, (tx) => candidates(tx, ev.projectId, ev.id, changedPaths, identifiers, opts.maxRecords ?? 40));
-  if (!records.length) return empty("no candidate records");
+  if (!records.length) return skip("no candidate records");
 
   const reviewRecords: ReviewRecord[] = records.map((k) => ({ id: k.id, type: k.type, title: k.title, summary: k.summary ?? undefined, content: k.content, filePaths: k.filePaths }));
   const review = await semanticReview(completer, files, reviewRecords);
 
   // Write phase.
   const shortSha = ev.commitSha?.slice(0, 7) ?? `PR #${ev.prNumber}`;
-  const result: SemanticStageResult = { provider: review.provider, records_reviewed: records.length, added_reviews: 0, marked_stale: 0, disagreements: 0, cost_usd: review.costUsd, ms: review.ms };
+  const result: SemanticStageResult = { provider: review.provider, records_reviewed: records.length, added_reviews: 0, marked_stale: 0, disagreements: 0, confirmations: 0, cost_usd: review.costUsd, ms: review.ms };
   await withTenant(dbs.app, organizationId, async (tx) => {
     const existing = await tx.select().from(changeImpacts).where(eq(changeImpacts.changeEventId, ev.id));
     const byRecord = new Map<string, typeof existing>();
@@ -144,6 +153,15 @@ export async function processSemanticReview(
       const prior = (byRecord.get(k.id) ?? []).filter((i) => i.kind !== "verification" && i.kind !== "semantic");
       const flagged = prior.length > 0;
       const reason = `Semantic review of ${shortSha}: ${j.reason}`.slice(0, 500);
+      // Put the model's view next to each flag git already raised, so a reviewer sees both opinions.
+      if (flagged && j.confidence >= minConfidence) {
+        const ai = { model: review.provider, verdict: j.verdict, confidence: Math.round(j.confidence * 100) / 100, reason: j.reason.slice(0, 400) };
+        await tx
+          .update(changeImpacts)
+          .set({ evidence: sql`coalesce(${changeImpacts.evidence}, '{}'::jsonb) || jsonb_build_object('ai', ${JSON.stringify(ai)}::jsonb)` })
+          .where(inArray(changeImpacts.id, prior.map((i) => i.id)));
+        if (j.verdict !== "unaffected") result.confirmations++;
+      }
 
       if (j.verdict === "unaffected") {
         if (flagged && j.confidence >= staleConfidence) {
@@ -172,7 +190,7 @@ export async function processSemanticReview(
         result.added_reviews++;
       }
     }
-    const merged = { ...analysis, semantic_review: { provider: result.provider, mode, records_reviewed: result.records_reviewed, added_reviews: result.added_reviews, marked_stale: result.marked_stale, disagreements: result.disagreements, cost_usd: result.cost_usd, ms: result.ms } };
+    const merged = { ...analysis, semantic_review: { provider: result.provider, mode, records_reviewed: result.records_reviewed, added_reviews: result.added_reviews, marked_stale: result.marked_stale, disagreements: result.disagreements, confirmations: result.confirmations, cost_usd: result.cost_usd, ms: result.ms } };
     await tx.update(changeEvents).set({ analysis: merged }).where(eq(changeEvents.id, ev.id));
   });
   return result;

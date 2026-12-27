@@ -218,4 +218,11 @@ export interface ContextPackage {
   warnings: Array<{ knowledge_id?: string; change_event_id?: string; status: string; message: string }>;
   truncated: boolean;
   notice: string;
+  /** Present when a language model re-ranked the package: what it removed as unrelated to the task. */
+  ai_filter?: {
+    model: string;
+    status: "applied" | "skipped" | "failed" | "timeout";
+    ms: number;
+    removed: Array<{ id: string; type: string; title: string; section: string; relevance: number }>;
+  };
 }

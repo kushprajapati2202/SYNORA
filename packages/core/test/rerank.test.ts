@@ -40,6 +40,10 @@ describe("rerankPackage", () => {
     expect(r.pkg.modules.map((f) => f.id)).toEqual(["m2"]);
     expect(r.pkg.warnings).toEqual([]);
     expect(r.dropped).toBe(2);
+    expect(r.removed).toEqual([
+      { id: "c2", type: "api_contract", title: "T c2", section: "contracts", relevance: 0.1 },
+      { id: "m1", type: "implementation", title: "T m1", section: "modules", relevance: 0.2 },
+    ]);
   });
   it("never drops the overview, project-wide rules or urgent work", async () => {
     const r = await rerankPackage(pkg(), fixed({ ov: 0, rule: 0, urgent: 0, d1: 0, c1: 0, c2: 0, m1: 0, m2: 0 }));

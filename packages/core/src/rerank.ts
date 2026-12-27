@@ -90,6 +90,8 @@ export interface RerankOutcome {
   pkg: ContextPackage;
   status: "applied" | "skipped" | "failed" | "timeout";
   dropped: number;
+  /** The facts that were dropped, with the model's rating. */
+  removed: Array<{ id: string; type: string; title: string; section: string; relevance: number }>;
   ms: number;
 }
 
@@ -99,7 +101,7 @@ export async function rerankPackage(pkg: ContextPackage, reranker: ContextRerank
   const t0 = Date.now();
   const candidates: ContextFact[] = [];
   for (const s of SECTIONS) for (const f of pkg[s]) if (!isProtectedFact(f, s)) candidates.push(f);
-  if (candidates.length < (opts.minFacts ?? 4)) return { pkg, status: "skipped", dropped: 0, ms: 0 };
+  if (candidates.length < (opts.minFacts ?? 4)) return { pkg, status: "skipped", dropped: 0, removed: [], ms: 0 };
 
   let timer: NodeJS.Timeout | undefined;
   let ratings: Map<string, number>;
@@ -111,14 +113,18 @@ export async function rerankPackage(pkg: ContextPackage, reranker: ContextRerank
       }),
     ]);
   } catch (e) {
-    return { pkg, status: (e as Error).message === "timeout" ? "timeout" : "failed", dropped: 0, ms: Date.now() - t0 };
+    return { pkg, status: (e as Error).message === "timeout" ? "timeout" : "failed", dropped: 0, removed: [], ms: Date.now() - t0 };
   } finally {
     clearTimeout(timer);
   }
 
   const drop = new Set(candidates.filter((f) => (ratings.get(f.id) ?? 1) < cutoff).map((f) => f.id));
   const next: ContextPackage = { ...pkg };
-  for (const s of SECTIONS) next[s] = pkg[s].filter((f) => !drop.has(f.id));
+  const removed: RerankOutcome["removed"] = [];
+  for (const s of SECTIONS) {
+    for (const f of pkg[s]) if (drop.has(f.id) && !removed.some((r) => r.id === f.id)) removed.push({ id: f.id, type: f.type, title: f.title, section: s, relevance: ratings.get(f.id)! });
+    next[s] = pkg[s].filter((f) => !drop.has(f.id));
+  }
   next.warnings = pkg.warnings.filter((w) => !w.knowledge_id || !drop.has(w.knowledge_id));
-  return { pkg: next, status: "applied", dropped: drop.size, ms: Date.now() - t0 };
+  return { pkg: next, status: "applied", dropped: drop.size, removed, ms: Date.now() - t0 };
 }

@@ -91,6 +91,13 @@ gcloud artifacts repositories add-iam-policy-binding devmemory --location "$REGI
 for r in roles/logging.logWriter roles/monitoring.metricWriter; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:devmemory-worker@$PROJECT_ID.iam.gserviceaccount.com" --role $r --condition=None >/dev/null
 done
+# Optional Gemini on Vertex AI (AI_PROVIDER=vertex): the API re-ranks context, the worker reviews changes.
+if [[ "${AI_PROVIDER:-}" == "vertex" ]]; then
+  gcloud services enable aiplatform.googleapis.com
+  for sa in devmemory-api devmemory-worker; do
+    gcloud projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$sa@$PROJECT_ID.iam.gserviceaccount.com" --role roles/aiplatform.user --condition=None >/dev/null
+  done
+fi
 
 say "Worker persistent disk (Blackboard / Irys state)"
 exists gcloud compute disks describe devmemory-worker-data --zone "$ZONE" ||

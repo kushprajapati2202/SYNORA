@@ -366,7 +366,7 @@ export async function getProjectContext(dbs: Databases, actor: Actor, projectId:
     return buildContextInTx(tx, projectId, req);
   });
   const reranked = opts.reranker ? await rerankPackage(built, opts.reranker) : null;
-  const pkg = reranked?.pkg ?? built;
+  const pkg: ContextPackage = reranked ? { ...reranked.pkg, ai_filter: { model: opts.reranker!.name, status: reranked.status, ms: reranked.ms, removed: reranked.removed } } : built;
   const count = pkg.overview.length + pkg.architecture.length + pkg.decisions.length + pkg.contracts.length + pkg.modules.length + pkg.open_tasks.length + pkg.known_issues.length;
   await withTenant(dbs.app, actor.organizationId, (tx) =>
     audit(tx, actor, { action: "context.retrieve", projectId, targetType: "project", targetId: projectId, metadata: { facts: count, warnings: pkg.warnings.length, truncated: pkg.truncated, purpose: req.purpose, ...(reranked ? { rerank: reranked.status, rerank_dropped: reranked.dropped, rerank_ms: reranked.ms } : {}) } }),

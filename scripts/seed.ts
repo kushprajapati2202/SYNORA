@@ -21,9 +21,11 @@ const API = process.env.PUBLIC_API_URL ?? "http://localhost:4000";
 const ORIGIN = process.env.WEB_ORIGIN ?? "http://localhost:3000";
 const SECRET = process.env.GITHUB_WEBHOOK_SECRET ?? "change-me";
 const PASSWORD = "devmemory-demo-pass";
-const REPO_DIR = resolve("data/demo-repo");
+// DEVMEMORY_SEED_DIR keeps a second demo workspace's sample repositories apart from the default one.
+const SEED_DIR = process.env.DEVMEMORY_SEED_DIR ?? "data";
+const REPO_DIR = resolve(SEED_DIR, "demo-repo");
 const REPO = { id: 880001, fullName: "acme-agency/shop-platform" };
-const BILLING_REPO_DIR = resolve("data/demo-billing-repo");
+const BILLING_REPO_DIR = resolve(SEED_DIR, "demo-billing-repo");
 const GL_PROJECT = { id: 990001, path: "acme-agency/finance/billing-service" };
 
 class Session {
@@ -82,6 +84,7 @@ async function mcp(token: string, session: string) {
   return { call, close: () => c.close() };
 }
 
+const PAYMENTS_RENAMED = "const router = require('express').Router();\n// Clients send rupees; Razorpay takes paise.\nrouter.post('/api/v1/payments', async (req, res) => {\n  const payment = await razorpay.orders.create({ amount: Math.round(req.body.amount * 100) });\n  res.status(201).json({ id: payment.id, paymentStatus: payment.status, amount: payment.amount / 100 });\n});\nmodule.exports = router;\n";
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 console.log(`Seeding demo workspace via ${API}`);
@@ -129,13 +132,14 @@ const agentB = await devB.req("POST", `/api/orgs/${org.id}/agents`, { name: "Bea
 const claude = await mcp(agentA.token, "claude-demo-session");
 await claude.call("get_project_context", { project_id: shop.id, task_description: "Implement the payment API with Razorpay", file_paths: ["src/routes/payments.js"] });
 const decision = await claude.call("record_decision", { project_id: shop.id, title: "Razorpay is the payment provider", decision: "Use the Razorpay Orders API for card and UPI payments", rationale: "The client already has a Razorpay merchant account; INR settlement", alternatives_considered: ["Stripe", "PayU"], module: "payments", file_paths: ["src/routes/payments.js"] });
+await claude.call("record_decision", { project_id: shop.id, title: "Payment amounts are in rupees", decision: "POST /api/v1/payments takes and returns amount in rupees (499.50); only the Razorpay call uses paise", rationale: "The storefront and invoices work in rupees; one conversion point avoids 100x mistakes", module: "payments", file_paths: ["src/routes/payments.js"] });
 const contract = await claude.call("record_api_contract", { project_id: shop.id, title: "Create payment", method: "POST", path: "/api/v1/payments", authentication: "JWT", request_fields: ["orderId", "amount"], response_fields: ["id", "status", "amount"], status_codes: [201, 400, 401], module: "payments", file_paths: ["src/routes/payments.js"], related_ids: [decision.recorded.id] });
 await claude.call("record_implementation", { project_id: shop.id, title: "Payment creation endpoint", summary: "POST /api/v1/payments creates a Razorpay order and returns { id, status, amount }", file_paths: ["src/routes/payments.js"], module: "payments", tests: ["tests/payments.test.js"], related_ids: [contract.recorded.id] });
 await claude.call("record_task", { project_id: shop.id, title: "Add payment retry handling", description: "Retry failed Razorpay captures with exponential backoff", kind: "task", priority: "high" });
 await claude.call("record_task", { project_id: shop.id, title: "Which currency for international orders?", description: "Client has not confirmed whether USD orders are in scope", kind: "question", priority: "medium" });
 await claude.close();
 await push("Add payment endpoint", {
-  "src/routes/payments.js": "const router = require('express').Router();\nrouter.post('/api/v1/payments', async (req, res) => {\n  const payment = await razorpay.orders.create({ amount: req.body.amount });\n  res.status(201).json({ id: payment.id, status: payment.status, amount: payment.amount });\n});\nmodule.exports = router;\n",
+  "src/routes/payments.js": "const router = require('express').Router();\n// Clients send rupees; Razorpay takes paise.\nrouter.post('/api/v1/payments', async (req, res) => {\n  const payment = await razorpay.orders.create({ amount: Math.round(req.body.amount * 100) });\n  res.status(201).json({ id: payment.id, status: payment.status, amount: payment.amount / 100 });\n});\nmodule.exports = router;\n",
   "tests/payments.test.js": "test('creates payment', () => {});\n",
 });
 await wait(3000);
@@ -152,9 +156,15 @@ await wait(3000);
 
 console.log("Scene 4 — a commit renames the payment response field");
 await push("Rename payment status field to paymentStatus", {
-  "src/routes/payments.js": "const router = require('express').Router();\nrouter.post('/api/v1/payments', async (req, res) => {\n  const payment = await razorpay.orders.create({ amount: req.body.amount });\n  res.status(201).json({ id: payment.id, paymentStatus: payment.status, amount: payment.amount });\n});\nmodule.exports = router;\n",
+  "src/routes/payments.js": PAYMENTS_RENAMED,
 });
 await wait(3000);
+
+console.log("Scene 6 — a logic change that keeps every field name (for the AI review, when on)");
+await push("Pass payment amount straight to Razorpay", {
+  "src/routes/payments.js": PAYMENTS_RENAMED.replace("// Clients send rupees; Razorpay takes paise.\n", "").replace("Math.round(req.body.amount * 100)", "req.body.amount").replace("payment.amount / 100", "payment.amount"),
+});
+await wait(process.env.DEVMEMORY_SEMANTIC_REVIEW && process.env.DEVMEMORY_SEMANTIC_REVIEW !== "off" ? 20000 : 3000);
 
 console.log("Scene 5 — the restricted billing project lives on GitLab");
 if (existsSync(BILLING_REPO_DIR)) rmSync(BILLING_REPO_DIR, { recursive: true, force: true });

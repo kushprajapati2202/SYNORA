@@ -96,6 +96,8 @@ For EACH record, choose one verdict:
 - "review": the record is still true, but the change touches what it describes closely enough that a careful reviewer should look (for example a new field was added, a file it cites was renamed or moved without changing behaviour, or code that depends on it changed).
 - "unaffected": the change has nothing to do with what the record says, or only changes comments, formatting, tests or local variable names.
 
+A change that implements, adds or matches what a record describes makes the record true, not doubtful: that is "unaffected". Adding a file to a directory a module record describes is "unaffected". Use "review" only when the record may now be incomplete or misleading, and say what a reviewer should check.
+
 Decisions about which vendor, approach or convention to use are only invalidated if the change clearly abandons them.
 
 <untrusted-diff>
