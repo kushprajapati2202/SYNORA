@@ -3,13 +3,11 @@
  * or a deleted branch, resolves the advisory impacts it raised, and nothing on the default branch.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { pushPayload, sendWebhook } from "../support/harness.js";
+import { git, pushPayload, sendWebhook } from "../support/harness.js";
 import { agentToken, createRepoProject, createWorld, mcpClient, pushChange, type World } from "../evaluation/world.js";
-import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const git = (dir: string, ...a: string[]) => execFileSync("git", ["-C", dir, ...a], { encoding: "utf8" }).trim();
 const FILES = {
   "src/routes/plan.js": "const router = require('express').Router();\nrouter.post('/api/plan', async (req, res) => {\n  res.json({ status: 'ok', mealPlan: [] });\n});\nmodule.exports = router;\n",
   "src/routes/users.js": "const router = require('express').Router();\nrouter.get('/api/users/me', async (req, res) => res.json({ id: req.user.id, displayName: req.user.displayName }));\nmodule.exports = router;\n",
