@@ -12,7 +12,7 @@ export default function Audit({ params }: { params: Promise<{ orgId: string }> }
     <>
       <PageHeader title="Audit log" subtitle="Append-only record of authentication, permission denials, membership, agent, repository, knowledge and Irys events." actions={<input className={inputCls} placeholder="Filter…" value={filter} onChange={(e) => setFilter(e.target.value)} />} />
       <ErrorBox error={error} onRetry={reload} />
-      {!data ? <Loading /> : !rows.length ? <Empty title="No audit events match" /> : (
+      {!data ? (error ? null : <Loading />) : !rows.length ? <Empty title="No audit events match" /> : (
         <Card>
           <Table head={["Time", "Actor", "Action", "Target", "Outcome", "Details"]}>
             {rows.map((a) => (

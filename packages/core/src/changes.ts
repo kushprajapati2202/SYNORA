@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lte, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
   changeEvents,
   changeImpacts,
@@ -169,9 +169,17 @@ export async function receiveWebhook(dbs: Databases, secrets: WebhookSecrets, re
   if (!norm) return ignore(`event '${event}' not processed`);
   if (!repo || repo.status === "disconnected") return ignore("repository not connected");
 
-  if (norm.kind === "push" && (norm.deleted || !norm.headSha)) return ignore("branch deletion", repo.id);
+  if (norm.kind === "push" && (norm.deleted || !norm.headSha)) {
+    const closed = norm.branch && norm.branch !== repo.defaultBranch ? await closeAdvisoryImpacts(dbs, repo, { branch: norm.branch }, `Branch ${norm.branch} was deleted`) : 0;
+    return ignore(`branch deletion${closed ? `; closed ${closed} open review item(s) from it` : ""}`, repo.id);
+  }
   if (norm.kind === "pull_request" && !["opened", "synchronize", "reopened", "closed"].includes(norm.action)) return ignore(`${req.provider === "github" ? "pull_request" : "merge_request"}.${norm.action} not processed`, repo.id);
-  if (norm.kind === "pull_request" && norm.action === "closed" && !norm.merged) return ignore("pull request closed without merge", repo.id);
+  if (norm.kind === "pull_request" && norm.action === "closed" && !norm.merged) {
+    const label = `${req.provider === "gitlab" ? "MR !" : "PR #"}${norm.number}`;
+    const branch = norm.headRef && norm.headRef !== repo.defaultBranch ? norm.headRef : undefined;
+    const closed = await closeAdvisoryImpacts(dbs, repo, { prNumber: norm.number, branch }, `${label} was closed without merging`);
+    return ignore(`pull request closed without merge${closed ? `; closed ${closed} open review item(s) from it` : ""}`, repo.id);
+  }
 
   const eventId = await withTenant(dbs.app, repo.organizationId, async (tx) => {
     const commitSha = norm.headSha;
@@ -224,6 +232,33 @@ export async function receiveWebhook(dbs: Databases, secrets: WebhookSecrets, re
   });
   await dbs.system.update(webhookDeliveries).set({ status: eventId ? "queued" : "ignored", repositoryId: repo.id }).where(eq(webhookDeliveries.deliveryId, deliveryId));
   return eventId ? { status: "queued", changeEventId: eventId } : { status: "ignored", reason: "change already recorded" };
+}
+
+/**
+ * A pull request closed without merging, or a deleted branch, leaves its advisory review items
+ * pointing at code that will never land. Close them so agents stop being warned about it.
+ * Only advisory (non-default-branch) events are touched; record statuses never change here.
+ */
+async function closeAdvisoryImpacts(dbs: Databases, repo: { id: string; organizationId: string; projectId: string }, scope: { prNumber?: number; branch?: string }, reason: string): Promise<number> {
+  if (scope.prNumber === undefined && !scope.branch) return 0;
+  return withTenant(dbs.app, repo.organizationId, async (tx) => {
+    const match = [
+      scope.prNumber !== undefined ? sql`(${changeEvents.eventType} = 'pull_request' and ${changeEvents.prNumber} = ${scope.prNumber})` : null,
+      scope.branch ? sql`(${changeEvents.eventType} = 'push' and ${changeEvents.branch} = ${scope.branch})` : null,
+    ].filter((x): x is SQL => x !== null);
+    const events = await tx
+      .select({ id: changeEvents.id })
+      .from(changeEvents)
+      .where(and(eq(changeEvents.repositoryId, repo.id), sql`coalesce(${changeEvents.analysis}->>'authoritative', 'true') = 'false'`, or(...match)!));
+    if (!events.length) return 0;
+    const done = await tx
+      .update(changeImpacts)
+      .set({ impactStatus: "resolved", reviewedAt: new Date(), reviewNote: reason.slice(0, 500) })
+      .where(and(inArray(changeImpacts.changeEventId, events.map((e) => e.id)), inArray(changeImpacts.impactStatus, ["possible_impact", "needs_review"])))
+      .returning({ id: changeImpacts.id });
+    if (done.length) await audit(tx, null, { action: "change_impact.auto_resolved", organizationId: repo.organizationId, projectId: repo.projectId, targetType: "repository", targetId: repo.id, metadata: { reason, count: done.length, pr_number: scope.prNumber ?? null, branch: scope.branch ?? null } });
+    return done.length;
+  });
 }
 
 // ── Asynchronous analysis (worker) ───────────────────────────────────

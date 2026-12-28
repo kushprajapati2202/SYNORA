@@ -45,6 +45,7 @@ export function normalizePullRequest(p: any): NormalizedPullRequest | null {
     headSha: sha(pr.head?.sha),
     baseSha: sha(pr.base?.sha),
     baseRef: str(pr.base?.ref, 200),
+    headRef: str(pr.head?.ref, 200),
     merged: pr.merged === true,
     url: str(pr.html_url, 500),
     author: str(pr.user?.login, 100),

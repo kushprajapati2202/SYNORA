@@ -32,6 +32,8 @@ export interface NormalizedPullRequest {
   headSha: string | null;
   baseSha: string | null;
   baseRef: string | null;
+  /** The source branch of the pull/merge request. */
+  headRef: string | null;
   merged: boolean;
   url: string | null;
   author: string | null;

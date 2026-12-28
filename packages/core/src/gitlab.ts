@@ -61,6 +61,7 @@ export function normalizeGitlabMergeRequest(p: any): NormalizedPullRequest | nul
     headSha: sha(a.last_commit?.id),
     baseSha: sha(a.diff_refs?.base_sha),
     baseRef: str(a.target_branch, 200),
+    headRef: str(a.source_branch, 200),
     merged: rawAction === "merge" || a.state === "merged",
     url: str(a.url, 500),
     author: str(p.user?.username, 100),

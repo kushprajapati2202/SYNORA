@@ -11,7 +11,7 @@ export default function Notifications({ params }: { params: Promise<{ orgId: str
     <>
       <PageHeader title="Notifications" actions={<Button onClick={async () => { await api(`/api/orgs/${orgId}/notifications/read`, { body: { ids: "all" } }); reload(); }}>Mark all read</Button>} />
       <ErrorBox error={error} onRetry={reload} />
-      {!data ? <Loading /> : !data.length ? <Empty title="You're all caught up" /> : (
+      {!data ? (error ? null : <Loading />) : !data.length ? <Empty title="You're all caught up" /> : (
         <Card>
           <ul className="divide-y divide-ink-800">
             {data.map((n) => (
