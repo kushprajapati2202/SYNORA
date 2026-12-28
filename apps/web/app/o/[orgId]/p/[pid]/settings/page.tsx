@@ -2,7 +2,7 @@
 import { use, useState } from "react";
 import { api, useApi } from "@/lib/api";
 import { useProject } from "@/components/shell";
-import { Button, Card, ErrorBox, Field, inputCls, Loading, Table, Td, AsyncForm } from "@/components/ui";
+import { Button, Card, ErrorBox, Field, inputAutoCls, inputCls, Loading, Table, Td, AsyncForm } from "@/components/ui";
 
 export default function ProjectSettings({ params }: { params: Promise<{ orgId: string; pid: string }> }) {
   const { orgId, pid } = use(params);
@@ -33,7 +33,7 @@ export default function ProjectSettings({ params }: { params: Promise<{ orgId: s
               <Td><div className="text-white">{m.displayName}</div><div className="text-ink-400">{m.email}</div></Td>
               <Td>
                 {can("member.manage") ? (
-                  <select className={inputCls + " w-auto"} value={m.role} onChange={(e) => run(() => api(`${base}/members`, { method: "PUT", body: { user_id: m.userId, role: e.target.value } }))}>
+                  <select className={inputAutoCls} value={m.role} onChange={(e) => run(() => api(`${base}/members`, { method: "PUT", body: { user_id: m.userId, role: e.target.value } }))}>
                     <option>lead</option><option>developer</option><option>viewer</option>
                   </select>
                 ) : m.role}
@@ -48,7 +48,7 @@ export default function ProjectSettings({ params }: { params: Promise<{ orgId: s
               <option value="">Add organisation member…</option>
               {candidates.map((m: any) => <option key={m.userId} value={m.userId}>{m.displayName} ({m.email})</option>)}
             </select>
-            <select className={inputCls + " w-auto"} value={add.role} onChange={(e) => setAdd({ ...add, role: e.target.value })}><option>developer</option><option>lead</option><option>viewer</option></select>
+            <select className={inputAutoCls} value={add.role} onChange={(e) => setAdd({ ...add, role: e.target.value })}><option>developer</option><option>lead</option><option>viewer</option></select>
             <Button type="submit">Add</Button>
           </AsyncForm>
         )}

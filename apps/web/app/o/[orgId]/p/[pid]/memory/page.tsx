@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import { KNOWLEDGE_STATUSES, KNOWLEDGE_TYPES, SOURCE_TYPES } from "@devmemory/shared";
 import { api, timeAgo, useApi } from "@/lib/api";
 import { useProject } from "@/components/shell";
-import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Loading, Table, Td, TypeTag, AsyncForm } from "@/components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, inputAutoCls, inputCls, Loading, Table, Td, TypeTag, AsyncForm } from "@/components/ui";
 
 export default function Memory({ params }: { params: Promise<{ orgId: string; pid: string }> }) {
   const { orgId, pid } = use(params);
@@ -22,9 +22,9 @@ export default function Memory({ params }: { params: Promise<{ orgId: string; pi
     <div className="space-y-4">
       <AsyncForm className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); setApplied(q); }}>
         <div className="min-w-[16rem] flex-1"><input aria-label="Search" className={inputCls} placeholder="Search decisions, contracts, modules, files…" value={q.q} onChange={(e) => setQ({ ...q, q: e.target.value })} /></div>
-        <select aria-label="Type" className={inputCls + " w-auto"} value={q.type} onChange={(e) => setQ({ ...q, type: e.target.value })}><option value="">All types</option>{KNOWLEDGE_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
-        <select aria-label="Status" className={inputCls + " w-auto"} value={q.status} onChange={(e) => setQ({ ...q, status: e.target.value })}><option value="">Live statuses</option>{KNOWLEDGE_STATUSES.map((t) => <option key={t}>{t}</option>)}</select>
-        <select aria-label="Source" className={inputCls + " w-auto"} value={q.source_type} onChange={(e) => setQ({ ...q, source_type: e.target.value })}><option value="">All sources</option>{SOURCE_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+        <select aria-label="Type" className={inputAutoCls} value={q.type} onChange={(e) => setQ({ ...q, type: e.target.value })}><option value="">All types</option>{KNOWLEDGE_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+        <select aria-label="Status" className={inputAutoCls} value={q.status} onChange={(e) => setQ({ ...q, status: e.target.value })}><option value="">Live statuses</option>{KNOWLEDGE_STATUSES.map((t) => <option key={t}>{t}</option>)}</select>
+        <select aria-label="Source" className={inputAutoCls} value={q.source_type} onChange={(e) => setQ({ ...q, source_type: e.target.value })}><option value="">All sources</option>{SOURCE_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
         <Button type="submit">Search</Button>
         {canCreate && <Button variant="primary" onClick={() => setShowNew(!showNew)}>+ Record knowledge</Button>}
       </AsyncForm>

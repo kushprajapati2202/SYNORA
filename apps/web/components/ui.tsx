@@ -187,6 +187,8 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 }
 
 export const inputCls = "w-full rounded-lg border border-ink-600 bg-ink-850 px-2.5 py-1.5 text-[13px] text-ink-100 placeholder:text-ink-400 focus:border-brand-cyan focus:outline-none";
+/** inputCls sized to its content, for inline filters and selects (w-full and w-auto together conflict). */
+export const inputAutoCls = inputCls.replace("w-full", "w-auto");
 
 export function Loading({ label = "Loading" }: { label?: string }) {
   return (
