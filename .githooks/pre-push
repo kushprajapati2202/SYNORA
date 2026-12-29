@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Runs the CI checks before every push (enable once with: git config core.hooksPath .githooks).
+[ "${SKIP_CI_CHECK:-}" = "1" ] && { echo "SKIP_CI_CHECK=1: CI checks skipped"; exit 0; }
+exec bash "$(git rev-parse --show-toplevel)/scripts/ci-check.sh"

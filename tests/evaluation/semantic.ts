@@ -2,6 +2,7 @@
  * Semantic stale-detection benchmark: regex detector vs an LLM reviewer vs both.
  *
  *   npm run bench:semantic -- --reviewer claude [--model sonnet] [--trials 1] [--with-files] [--label x]
+ *   npm run bench:semantic -- --reviewer gemini [--model gemini-3.5-flash]   # Vertex AI; needs GOOGLE_CLOUD_PROJECT
  *   npm run bench:semantic -- --reviewer irys   # needs IRYS_LC_API_KEY (adapter: tests/evaluation/irys-completer.ts)
  *
  * Every detector sees the same 14 labelled scenarios (tests/evaluation/scenarios/stale.ts)
@@ -25,7 +26,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { LocalGitProvider, semanticReview, type ReviewRecord, type SemanticVerdict, type TextCompleter } from "@devmemory/core";
+import { LocalGitProvider, semanticReview, semanticReviewerFromEnv, type ReviewRecord, type SemanticVerdict, type TextCompleter } from "@devmemory/core";
 import { BASE_FILES, RECORD_NAMES, STALE_RECORDS, STALE_SCENARIOS } from "./scenarios/stale.js";
 import { HELDOUT_BASE_FILES, HELDOUT_RECORD_NAMES, HELDOUT_RECORDS, HELDOUT_SCENARIOS } from "./scenarios/stale-heldout.js";
 
@@ -68,7 +69,12 @@ const { values: args } = parseArgs({
 function reviewer(): TextCompleter {
   if (args.reviewer === "claude") return claudeCliCompleter(args.model!, Number(args["timeout-s"]));
   if (args.reviewer === "irys") return irysCompleterFromEnv();
-  throw new Error(`unknown --reviewer ${args.reviewer} (claude | irys)`);
+  if (args.reviewer === "gemini") {
+    // The reviewer the product runs: Gemini on Vertex AI (needs GOOGLE_CLOUD_PROJECT and gcloud credentials).
+    const model = args.model === "sonnet" ? "gemini-3.5-flash" : args.model!;
+    return semanticReviewerFromEnv({ ...process.env, DEVMEMORY_AI_PROVIDER: "vertex", DEVMEMORY_SEMANTIC_REVIEW: "advisory", DEVMEMORY_SEMANTIC_MODEL: model })!.completer;
+  }
+  throw new Error(`unknown --reviewer ${args.reviewer} (claude | gemini | irys)`);
 }
 
 // ── Scenario diffs (same provider the product uses) ──────────────────

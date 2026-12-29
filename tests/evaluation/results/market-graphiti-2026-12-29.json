@@ -1,0 +1,595 @@
+{
+  "tool": "Graphiti (Zep OSS engine)",
+  "version": "1.0.1",
+  "model": "gemini-3.5-flash",
+  "stale": [
+    {
+      "id": "HS01",
+      "invalidated": [
+        "H1",
+        "H2"
+      ],
+      "review": [
+        "H5",
+        "H9"
+      ],
+      "changed_records": [
+        "H2",
+        "H9"
+      ],
+      "invalidated_facts": [
+        "src/types/api.ts defines the Invoice API type which includes the fields id, number, amountCents, status, and dueDate.",
+        "POST /api/invoices validates amountCents, inserts a draft row into the invoices table, and returns the invoice details including id, number, amountCents, status, and dueDate."
+      ],
+      "new_facts": [
+        "src/routes/invoices.ts implements the POST handler for /api/invoices, returning a JSON response containing invoiceNumber.",
+        "Commit 9e53b50798e51e14981c942c75a9770881d8d554 updates the /api/invoices endpoint by renaming the response field number to invoiceNumber.",
+        "Commit 9e53b50798e51e14981c942c75a9770881d8d554 modifies src/routes/invoices.ts to rename the response field number to invoiceNumber in the POST /api/invoices handler."
+      ],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": false,
+          "change_returned": true
+        },
+        "H2": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": false,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 29.9
+    },
+    {
+      "id": "HS02",
+      "invalidated": [
+        "H1"
+      ],
+      "review": [
+        "H2"
+      ],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "src/routes/invoices.ts defines the POST route /api/invoices, which destructures dueOn (renamed from dueDate) from req.body.",
+        "src/routes/invoices.ts inserts a draft invoice into db.invoices with due_date set to dueOn."
+      ],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": false,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 20.8
+    },
+    {
+      "id": "HS03",
+      "invalidated": [
+        "H4"
+      ],
+      "review": [],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "The Update-user endpoint is implemented in src/routes/users.js and was updated to read req.body.name instead of req.body.displayName."
+      ],
+      "agent_view": {
+        "H4": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": false,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 17.4
+    },
+    {
+      "id": "HS04",
+      "invalidated": [
+        "H3"
+      ],
+      "review": [
+        "H9",
+        "H10"
+      ],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "src/routes/projects.js implements the /api/projects/:id endpoint, which was updated to drop the status field from its GET and PATCH responses."
+      ],
+      "agent_view": {
+        "H3": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": false,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 17.1
+    },
+    {
+      "id": "HS05",
+      "invalidated": [],
+      "review": [
+        "H3"
+      ],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "src/routes/projects.js implements the GET handler for /api/projects/:id, which has been updated to include the createdAt field in its JSON response."
+      ],
+      "agent_view": {},
+      "commit_add_s": 13.2
+    },
+    {
+      "id": "HS06",
+      "invalidated": [
+        "H9"
+      ],
+      "review": [
+        "H1",
+        "H5"
+      ],
+      "changed_records": [
+        "H8",
+        "H9"
+      ],
+      "invalidated_facts": [
+        "The API field amountCents is located in src/types/api.ts to represent monetary amounts as integer cents and avoid floating-point rounding errors.",
+        "src/types/api.ts defines the Invoice API type which includes the fields id, number, amountCents, status, and dueDate."
+      ],
+      "new_facts": [
+        "Commit 040b6e7a44de6a162de6be6a57ad71e2d6de9efe modifies the file src/types/api.ts to rename Invoice.amountCents to totalCents.",
+        "Commit 040b6e7a44de6a162de6be6a57ad71e2d6de9efe renames the amountCents property to totalCents in the Invoice interface."
+      ],
+      "agent_view": {
+        "H9": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 25.1
+    },
+    {
+      "id": "HS07",
+      "invalidated": [
+        "H7"
+      ],
+      "review": [
+        "H2",
+        "H8"
+      ],
+      "changed_records": [
+        "H7",
+        "H8"
+      ],
+      "invalidated_facts": [
+        "The database column amount_cents is located in db/migrations/ to represent monetary amounts as integer cents and avoid floating-point rounding errors.",
+        "The schema for the invoices table, which includes columns id (uuid), number (text, unique), project_id (uuid), amount_cents (integer), status (text, default 'draft'), and due_date (date), is defined in db/migrations/."
+      ],
+      "new_facts": [
+        "The amount_cents column is renamed to the amount_minor column",
+        "The invoices table contains the amount_cents column",
+        "The invoices table contains the amount_minor column",
+        "commit 86da71b1c7eea6325429709694445d90b3234d53 contains the migration file 002_rename_amount.sql",
+        "The migration file 002_rename_amount.sql alters the invoices table to rename a column"
+      ],
+      "agent_view": {
+        "H7": {
+          "old_still_returned": false,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 28.8
+    },
+    {
+      "id": "HS08",
+      "invalidated": [
+        "H7"
+      ],
+      "review": [
+        "H1",
+        "H2"
+      ],
+      "changed_records": [
+        "H7"
+      ],
+      "invalidated_facts": [
+        "The schema for the invoices table, which includes columns id (uuid), number (text, unique), project_id (uuid), amount_cents (integer), status (text, default 'draft'), and due_date (date), is defined in db/migrations/."
+      ],
+      "new_facts": [
+        "The due_date column is dropped from the invoices table.",
+        "The migration file 002_drop_due_date.sql alters the invoices table by dropping the due_date column.",
+        "The migration file 002_drop_due_date.sql drops the due_date column."
+      ],
+      "agent_view": {
+        "H7": {
+          "old_still_returned": false,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 22.6
+    },
+    {
+      "id": "HS09",
+      "invalidated": [],
+      "review": [
+        "H7"
+      ],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "The invoices table has a currency column with a default value of 'usd'",
+        "commit 2b17ed9448d89c8403089f29b0e43e67226e0fcd creates the migration file db/migrations/002_add_currency.sql",
+        "db/migrations/002_add_currency.sql alters the invoices table by adding a currency column"
+      ],
+      "agent_view": {},
+      "commit_add_s": 21.9
+    },
+    {
+      "id": "HS10",
+      "invalidated": [
+        "H1",
+        "H2"
+      ],
+      "review": [],
+      "changed_records": [
+        "H1",
+        "H2"
+      ],
+      "invalidated_facts": [
+        "The POST endpoint for creating invoices at path /api/invoices is implemented in src/routes/invoices.ts.",
+        "POST /api/invoices validates amountCents, inserts a draft row into the invoices table, and returns the invoice details including id, number, amountCents, status, and dueDate."
+      ],
+      "new_facts": [
+        "The create-invoice endpoint was moved from POST /api/invoices to POST /api/v2/invoices.",
+        "src/routes/invoices.ts defined the POST /api/invoices endpoint before it was moved.",
+        "src/routes/invoices.ts defines the POST /api/v2/invoices endpoint.",
+        "Commit eae3260884e2568bc858cd28c1b1bed383bd155b modified the file src/routes/invoices.ts."
+      ],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": false,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        },
+        "H2": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 27.4
+    },
+    {
+      "id": "HS11",
+      "invalidated": [
+        "H4"
+      ],
+      "review": [],
+      "changed_records": [
+        "H4"
+      ],
+      "invalidated_facts": [
+        "The endpoint /api/users/me uses the PATCH method to update the current user."
+      ],
+      "new_facts": [
+        "src/routes/users.js defines the PUT route for /api/users/me.",
+        "Commit 0e91546d73dbd6a477af8aebe634d8b5e7254d70 changes the HTTP method for the /api/users/me endpoint from PATCH to PUT.",
+        "Commit 0e91546d73dbd6a477af8aebe634d8b5e7254d70 modifies the file src/routes/users.js to change the update-user route from PATCH to PUT."
+      ],
+      "agent_view": {
+        "H4": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 22.6
+    },
+    {
+      "id": "HS12",
+      "invalidated": [
+        "H1"
+      ],
+      "review": [],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "Commit 23e361c4c284bddef7353551c1b5afe8388ef5b9 updates the validation error response of /api/invoices to return status code 400 instead of 422.",
+        "Commit 23e361c4c284bddef7353551c1b5afe8388ef5b9 modifies the file src/routes/invoices.ts to change the validation error status code."
+      ],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": false,
+          "change_returned": false
+        }
+      },
+      "commit_add_s": 21.4
+    },
+    {
+      "id": "HS13",
+      "invalidated": [],
+      "review": [
+        "H3"
+      ],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [],
+      "agent_view": {},
+      "commit_add_s": 12.8
+    },
+    {
+      "id": "HS14",
+      "invalidated": [
+        "H10"
+      ],
+      "review": [],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [],
+      "agent_view": {
+        "H10": {
+          "old_still_returned": false,
+          "old_returned_marked_invalid": false,
+          "change_returned": false
+        }
+      },
+      "commit_add_s": 9.4
+    },
+    {
+      "id": "HS15",
+      "invalidated": [],
+      "review": [],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "src/routes/invoices.ts defines the route and handler for /api/invoices.",
+        "Commit a233bf6d5a5ac3a5a5da02f23e4388955af308ec renames the local variable created to inserted in the handler for /api/invoices.",
+        "Commit a233bf6d5a5ac3a5a5da02f23e4388955af308ec modifies src/routes/invoices.ts by renaming the local variable created to inserted in the create-invoice handler."
+      ],
+      "agent_view": {},
+      "commit_add_s": 20.7
+    },
+    {
+      "id": "HS16",
+      "invalidated": [],
+      "review": [],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "src/billing/stripeClient.ts instantiates and uses the Stripe client with API version 2024-06-20.",
+        "The invoiceMetadata helper function is defined in src/billing/stripeClient.ts.",
+        "The invoiceMetadata helper function returns metadata containing the source 'devbill'.",
+        "The createInvoicePayment function is defined in src/billing/stripeClient.ts.",
+        "The createInvoicePayment function calls the invoiceMetadata helper function to generate metadata for Stripe PaymentIntents."
+      ],
+      "agent_view": {},
+      "commit_add_s": 22.5
+    },
+    {
+      "id": "HS17",
+      "invalidated": [],
+      "review": [],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "projects.js imports and uses Express.js Router to define project read and update endpoints."
+      ],
+      "agent_view": {},
+      "commit_add_s": 15.8
+    },
+    {
+      "id": "HS18",
+      "invalidated": [],
+      "review": [],
+      "changed_records": [],
+      "invalidated_facts": [],
+      "new_facts": [
+        "tests/invoices.test.ts contains tests for DevBill, including a test that rejects a non-integer amount for invoice creation.",
+        "README.md contains documentation for DevBill, describing it as invoicing for agency projects.",
+        "README.md instructs developers to copy .env.example to .env for development.",
+        "README.md instructs developers to copy .env.example to .env and then run npm run dev.",
+        ".env.example is copied to .env to set up the development environment."
+      ],
+      "agent_view": {},
+      "commit_add_s": 29.9
+    },
+    {
+      "id": "HS19",
+      "invalidated": [
+        "H6"
+      ],
+      "review": [],
+      "changed_records": [
+        "H6"
+      ],
+      "invalidated_facts": [
+        "Stripe is the billing provider integrated via src/billing/stripeClient.ts.",
+        "Stripe PaymentIntents is the payment method used by Stripe to collect invoice payments.",
+        "Stripe PaymentIntents are used to collect invoice payments via src/billing/stripeClient.ts."
+      ],
+      "new_facts": [
+        "Stripe is replaced by Paddle as the billing provider.",
+        "devbill uses Stripe as its billing provider.",
+        "devbill has Stripe as a dependency.",
+        "devbill uses Paddle as its billing provider.",
+        "devbill adds @paddle/paddle-node-sdk as a dependency."
+      ],
+      "agent_view": {
+        "H6": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 38.9
+    },
+    {
+      "id": "HS20",
+      "invalidated": [
+        "H1",
+        "H2",
+        "H5",
+        "H7",
+        "H8",
+        "H9"
+      ],
+      "review": [],
+      "changed_records": [
+        "H2",
+        "H5",
+        "H7",
+        "H8",
+        "H9"
+      ],
+      "invalidated_facts": [
+        "The API field amountCents is located in src/types/api.ts to represent monetary amounts as integer cents and avoid floating-point rounding errors.",
+        "The database column amount_cents is located in db/migrations/ to represent monetary amounts as integer cents and avoid floating-point rounding errors.",
+        "src/types/api.ts defines the Invoice API type which includes the fields id, number, amountCents, status, and dueDate.",
+        "POST /api/invoices validates amountCents, inserts a draft row into the invoices table, and returns the invoice details including id, number, amountCents, status, and dueDate.",
+        "The schema for the invoices table, which includes columns id (uuid), number (text, unique), project_id (uuid), amount_cents (integer), status (text, default 'draft'), and due_date (date), is defined in db/migrations/.",
+        "web/components/InvoiceRow.tsx uses formatCents to format invoice.amountCents"
+      ],
+      "new_facts": [
+        "src/types/api.ts defines the Invoice interface, updating the amountCents property to amountMinor.",
+        "src/routes/invoices.ts defines the /api/invoices route, updating it to use amountMinor instead of amountCents.",
+        "db/migrations/002_amount_minor.sql alters the invoices table to rename the column amount_cents to amount_minor.",
+        "Commit ccf7b0f6e03db06d3f66fd98b0e5d737ad4ca93c modifies src/types/api.ts to rename amountCents to amountMinor in the Invoice interface.",
+        "Commit ccf7b0f6e03db06d3f66fd98b0e5d737ad4ca93c modifies src/routes/invoices.ts to rename amountCents to amountMinor.",
+        "Commit ccf7b0f6e03db06d3f66fd98b0e5d737ad4ca93c modifies web/components/InvoiceRow.tsx to use invoice.amountMinor instead of invoice.amountCents.",
+        "Commit ccf7b0f6e03db06d3f66fd98b0e5d737ad4ca93c creates the migration file db/migrations/002_amount_minor.sql."
+      ],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": false,
+          "change_returned": true
+        },
+        "H2": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        },
+        "H5": {
+          "old_still_returned": false,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        },
+        "H7": {
+          "old_still_returned": false,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        },
+        "H8": {
+          "old_still_returned": false,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        },
+        "H9": {
+          "old_still_returned": true,
+          "old_returned_marked_invalid": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 48.3
+    }
+  ],
+  "search": {
+    "found": 6,
+    "tasks": 10,
+    "recall": 0.533,
+    "rows": [
+      {
+        "task": "T1",
+        "top5_facts_from": [
+          "F05",
+          "F13",
+          "F03"
+        ]
+      },
+      {
+        "task": "T2",
+        "top5_facts_from": [
+          "F13",
+          "F03",
+          "F05",
+          "F12",
+          "F07"
+        ]
+      },
+      {
+        "task": "T3",
+        "top5_facts_from": [
+          "F14",
+          "F03",
+          "F18"
+        ]
+      },
+      {
+        "task": "T4",
+        "top5_facts_from": [
+          "F13",
+          "F12",
+          "F05",
+          "F14"
+        ]
+      },
+      {
+        "task": "T5",
+        "top5_facts_from": [
+          "F18",
+          "F03",
+          "F07"
+        ]
+      },
+      {
+        "task": "T6",
+        "top5_facts_from": [
+          "F17",
+          "F01",
+          "F16",
+          "F03"
+        ]
+      },
+      {
+        "task": "T7",
+        "top5_facts_from": [
+          "F13",
+          "F01",
+          "F05",
+          "F16"
+        ]
+      },
+      {
+        "task": "T8",
+        "top5_facts_from": [
+          "F06",
+          "F16",
+          "F07",
+          "F03"
+        ]
+      },
+      {
+        "task": "T9",
+        "top5_facts_from": [
+          "F05",
+          "F13",
+          "F03"
+        ]
+      },
+      {
+        "task": "T10",
+        "top5_facts_from": [
+          "F14",
+          "F07"
+        ]
+      }
+    ],
+    "write_s_p50": 12.3,
+    "facts_in_graph": 19
+  }
+}

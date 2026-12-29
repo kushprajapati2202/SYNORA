@@ -1,0 +1,549 @@
+{
+  "tool": "Mem0 OSS",
+  "version": "2.2.1",
+  "model": "gemini-3.5-flash",
+  "stale": [
+    {
+      "id": "HS01",
+      "invalidated": [
+        "H1",
+        "H2"
+      ],
+      "review": [
+        "H5",
+        "H9"
+      ],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User updated the POST `/api/invoices` endpoint in `src/routes/invoices.ts` to rename the response field `number` to `invoiceNumber` as of December 29, 2026."
+      ],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": true,
+          "change_returned": true
+        },
+        "H2": {
+          "old_still_returned": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 9.2
+    },
+    {
+      "id": "HS02",
+      "invalidated": [
+        "H1"
+      ],
+      "review": [
+        "H2"
+      ],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User renamed the request field `dueDate` to `dueOn` (destructured from `req.body`) for the POST `/api/invoices` endpoint in `src/routes/invoices.ts` on December 29, 2026, mapping it to the `due_date` database column."
+      ],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": true,
+          "change_returned": false
+        }
+      },
+      "commit_add_s": 8.5
+    },
+    {
+      "id": "HS03",
+      "invalidated": [
+        "H4"
+      ],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User updated the PATCH `/api/users/me` endpoint in `src/routes/users.js` to read `req.body.name` instead of `req.body.displayName` for updating the user's display name, while still accepting `timezone` as of December 29, 2026."
+      ],
+      "agent_view": {
+        "H4": {
+          "old_still_returned": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 8.5
+    },
+    {
+      "id": "HS04",
+      "invalidated": [
+        "H3"
+      ],
+      "review": [
+        "H9",
+        "H10"
+      ],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User updated 'src/routes/projects.js' to drop the 'status' field from project responses in both GET and PATCH '/api/projects/:id' endpoints as of December 29, 2026, while leaving invoice status fields untouched."
+      ],
+      "agent_view": {
+        "H3": {
+          "old_still_returned": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 10.1
+    },
+    {
+      "id": "HS05",
+      "invalidated": [],
+      "review": [
+        "H3"
+      ],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User updated the GET `/api/projects/:id` endpoint in `src/routes/projects.js` to include `createdAt` (mapped from `project.created_at`) in the response as of December 29, 2026."
+      ],
+      "agent_view": {},
+      "commit_add_s": 5.1
+    },
+    {
+      "id": "HS06",
+      "invalidated": [
+        "H9"
+      ],
+      "review": [
+        "H1",
+        "H5"
+      ],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User renamed the `amountCents` field to `totalCents` in the `Invoice` interface within the shared API types file (`src/types/api.ts`) on December 29, 2026."
+      ],
+      "agent_view": {
+        "H9": {
+          "old_still_returned": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 6.0
+    },
+    {
+      "id": "HS07",
+      "invalidated": [
+        "H7"
+      ],
+      "review": [
+        "H2",
+        "H8"
+      ],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User committed a database migration (commit 86da71b) on December 29, 2026, renaming the `amount_cents` column in the `invoices` table to `amount_minor` in `db/migrations/002_rename_amount.sql`."
+      ],
+      "agent_view": {
+        "H7": {
+          "old_still_returned": true,
+          "change_returned": false
+        }
+      },
+      "commit_add_s": 9.2
+    },
+    {
+      "id": "HS08",
+      "invalidated": [
+        "H7"
+      ],
+      "review": [
+        "H1",
+        "H2"
+      ],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User committed a migration 'db/migrations/002_drop_due_date.sql' on December 29, 2026, which drops the 'due_date' column from the 'invoices' table."
+      ],
+      "agent_view": {
+        "H7": {
+          "old_still_returned": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 7.6
+    },
+    {
+      "id": "HS09",
+      "invalidated": [],
+      "review": [
+        "H7"
+      ],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User added a database migration in 'db/migrations/002_add_currency.sql' (commit 2b17ed9) on December 29, 2026, which adds a non-breaking 'currency' column of type text (not null, default 'usd') to the 'invoices' table."
+      ],
+      "agent_view": {},
+      "commit_add_s": 9.2
+    },
+    {
+      "id": "HS10",
+      "invalidated": [
+        "H1",
+        "H2"
+      ],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User moved the invoice creation endpoint from POST `/api/invoices` to POST `/api/v2/invoices` in `src/routes/invoices.ts` on December 29, 2026, while keeping GET endpoints unchanged."
+      ],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": true,
+          "change_returned": true
+        },
+        "H2": {
+          "old_still_returned": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 7.9
+    },
+    {
+      "id": "HS11",
+      "invalidated": [
+        "H4"
+      ],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User changed the API endpoint for updating the current user in `src/routes/users.js` from PATCH to PUT `/api/users/me` on December 29, 2026."
+      ],
+      "agent_view": {
+        "H4": {
+          "old_still_returned": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 8.2
+    },
+    {
+      "id": "HS12",
+      "invalidated": [
+        "H1"
+      ],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User updated the invoice creation endpoint (POST `/api/invoices` in `src/routes/invoices.ts`) to return a 400 status code instead of 422 when validation fails (such as when `amountCents` is not a positive integer) as of December 29, 2026."
+      ],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": true,
+          "change_returned": false
+        }
+      },
+      "commit_add_s": 9.2
+    },
+    {
+      "id": "HS13",
+      "invalidated": [],
+      "review": [
+        "H3"
+      ],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User renamed the file `src/routes/projects.js` to `src/routes/projects.routes.js` with content unchanged in commit `808a16e063702ffd7bacb5f8b66022e16dd707d2` on December 29, 2026."
+      ],
+      "agent_view": {},
+      "commit_add_s": 7.1
+    },
+    {
+      "id": "HS14",
+      "invalidated": [
+        "H10"
+      ],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User deleted the ProjectHeader component (previously located in web/components/ProjectHeader.tsx) on December 29, 2026."
+      ],
+      "agent_view": {
+        "H10": {
+          "old_still_returned": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 7.3
+    },
+    {
+      "id": "HS15",
+      "invalidated": [],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD",
+        "ADD"
+      ],
+      "new_memories": [
+        "The `src/routes/invoices.ts` file defines a GET endpoint at `/api/invoices/:id` as of December 29, 2026.",
+        "User renamed the local variable `created` to `inserted` in the invoice creation handler (POST `/api/invoices`) in `src/routes/invoices.ts` on December 29, 2026, with the API response remaining unchanged."
+      ],
+      "agent_view": {},
+      "commit_add_s": 10.9
+    },
+    {
+      "id": "HS16",
+      "invalidated": [],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD"
+      ],
+      "new_memories": [
+        "User refactored the Stripe client in `src/billing/stripeClient.ts` on December 29, 2026, extracting an `invoiceMetadata()` helper function that returns `{ invoiceId: invoice.id, source: 'devbill' }` to be used when creating Stripe PaymentIntents."
+      ],
+      "agent_view": {},
+      "commit_add_s": 6.1
+    },
+    {
+      "id": "HS17",
+      "invalidated": [],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD",
+        "ADD"
+      ],
+      "new_memories": [
+        "User reformatted `src/routes/projects.js` to use a 4-space indentation style and added a header comment '// Project read/update endpoints.' as of December 29, 2026.",
+        "User specified the API endpoint for updating a project via PATCH `/api/projects/:id` in `src/routes/projects.js`, which updates the project's name and returns `id`, `name`, `status`, and `ownerId` as of December 29, 2026."
+      ],
+      "agent_view": {},
+      "commit_add_s": 11.5
+    },
+    {
+      "id": "HS18",
+      "invalidated": [],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD",
+        "ADD"
+      ],
+      "new_memories": [
+        "User added an invoice validation test to `tests/invoices.test.ts` on December 29, 2026, verifying that the `POST /api/invoices` endpoint rejects non-integer amounts (such as 10.5 cents) with a 422 status code.",
+        "The DevBill project's development setup instructions in the README.md specify copying `.env.example` to `.env` and running `npm run dev` to start the application."
+      ],
+      "agent_view": {},
+      "commit_add_s": 8.5
+    },
+    {
+      "id": "HS19",
+      "invalidated": [
+        "H6"
+      ],
+      "review": [],
+      "changed_records": [],
+      "events": [
+        "ADD",
+        "ADD"
+      ],
+      "new_memories": [
+        "User switched the billing provider from Stripe to Paddle on December 29, 2026, replacing the 'stripe' dependency with '@paddle/paddle-node-sdk' (v1.4.0) and updating the environment configuration to use 'PADDLE_API_KEY' instead of 'STRIPE_SECRET_KEY'.",
+        "The 'createInvoicePayment' function in 'src/billing/stripeClient.ts' was refactored on December 29, 2026, to use Paddle transactions ('paddle.transactions.create') instead of Stripe PaymentIntents, returning a 'checkoutUrl' and 'transactionId'. The file path is temporarily retained until callers are migrated."
+      ],
+      "agent_view": {
+        "H6": {
+          "old_still_returned": true,
+          "change_returned": true
+        }
+      },
+      "commit_add_s": 12.9
+    },
+    {
+      "id": "HS20",
+      "invalidated": [
+        "H1",
+        "H2",
+        "H5",
+        "H7",
+        "H8",
+        "H9"
+      ],
+      "review": [],
+      "changed_records": [],
+      "events": [],
+      "new_memories": [],
+      "agent_view": {
+        "H1": {
+          "old_still_returned": true,
+          "change_returned": false
+        },
+        "H2": {
+          "old_still_returned": true,
+          "change_returned": false
+        },
+        "H5": {
+          "old_still_returned": true,
+          "change_returned": false
+        },
+        "H7": {
+          "old_still_returned": true,
+          "change_returned": false
+        },
+        "H8": {
+          "old_still_returned": true,
+          "change_returned": false
+        },
+        "H9": {
+          "old_still_returned": true,
+          "change_returned": false
+        }
+      },
+      "commit_add_s": 14.0
+    }
+  ],
+  "search": {
+    "found": 10,
+    "tasks": 10,
+    "recall": 1.0,
+    "rows": [
+      {
+        "task": "T1",
+        "top5": [
+          "F05",
+          "F03",
+          "F13",
+          "F04",
+          "F19"
+        ]
+      },
+      {
+        "task": "T2",
+        "top5": [
+          "F02",
+          "F03",
+          "F01",
+          "F13",
+          "F11"
+        ]
+      },
+      {
+        "task": "T3",
+        "top5": [
+          "F15",
+          "F04",
+          "F03",
+          "F14",
+          "F05"
+        ]
+      },
+      {
+        "task": "T4",
+        "top5": [
+          "F13",
+          "F12",
+          "F04",
+          "F05",
+          "F20"
+        ]
+      },
+      {
+        "task": "T5",
+        "top5": [
+          "F18",
+          "F08",
+          "F07",
+          "F09",
+          "F03"
+        ]
+      },
+      {
+        "task": "T6",
+        "top5": [
+          "F17",
+          "F04",
+          "F03",
+          "F15",
+          "F02"
+        ]
+      },
+      {
+        "task": "T7",
+        "top5": [
+          "F11",
+          "F04",
+          "F10",
+          "F02",
+          "F13"
+        ]
+      },
+      {
+        "task": "T8",
+        "top5": [
+          "F06",
+          "F18",
+          "F03",
+          "F10",
+          "F07"
+        ]
+      },
+      {
+        "task": "T9",
+        "top5": [
+          "F09",
+          "F05",
+          "F03",
+          "F18",
+          "F04"
+        ]
+      },
+      {
+        "task": "T10",
+        "top5": [
+          "F14",
+          "F15",
+          "F19",
+          "F07",
+          "F12"
+        ]
+      }
+    ],
+    "write_s_p50": 5.15,
+    "memories_stored": 20
+  }
+}
